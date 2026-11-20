@@ -1,6 +1,6 @@
 ---
 title: "Find a biomarker signature in Olink data with Python"
-description: "find_signature chooses a small set of proteins that predicts an outcome, with nested cross-validation for an honest estimate of how well it predicts new people."
+description: "find_signature chooses a small set of proteins that predicts an outcome, with nested cross-validation for an honest estimate of how well it predicts new people; explain_signature shows with SHAP values what drives each prediction."
 hide:
   - toc
 ---
@@ -11,8 +11,18 @@ hide:
 
 <ol class="sg-route" aria-label="Machine learning route"><li class="done here"><span class="dot"></span>Find a signature</li><li class="done"><span class="dot"></span><a href="../check-signature/">Check the signature</a></li></ol>
 
-`find_signature` finds the few proteins that together predict an outcome, such as case or
-control, and measures how well they predict people the model has not seen.
+<div class="sg-io io-ml" role="group" aria-label="find_signature: from the analysis table and an outcome to a signature and its performance">
+<div class="io-card">
+--8<-- "io/wide-group.svg"
+<div><p class="io-k">In</p><p class="io-v">Analysis table + an outcome</p><p class="io-s">such as case / control</p></div></div>
+<div class="io-fn"><span class="io-codes"><code>find_signature</code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
+<div class="io-card">
+--8<-- "io/signature.svg"
+<div><p class="io-k">Out</p><p class="io-v">Signature + performance + SHAP</p><p class="io-s">the proteins that predict the outcome; AUC; what drives each prediction</p></div></div>
+<p class="io-meta"><strong>You need:</strong> the <a href="../analysis-table/">analysis table</a> · <strong>Time:</strong> 10 min</p>
+</div>
+
+Finds the few proteins that together predict an outcome, tested on people the model has not seen.
 
 ## 1. Run it
 
@@ -39,22 +49,49 @@ plot_selection_frequency(result)
 
 <figure class="sg-chart" markdown>
 <div class="sg-plot" data-src="../../assets/figures/example_signature_performance.json"><img src="../../assets/figures/example_signature_performance.svg" alt="ROC curves of logistic regression and random forest, both close to the top-left corner" loading="lazy"></div>
-<figcaption markdown>How well the signature predicts: the ROC curve of each model. Line: the mean over the 5 repeats; band: their range.</figcaption>
+<figcaption markdown>The ROC curve of each model: closer to the top-left corner is better. Line: mean over 5 repeats; band: range.</figcaption>
 </figure>
 
 <figure class="sg-chart" markdown>
 <div class="sg-plot" data-src="../../assets/figures/example_selection_frequency.json"><img src="../../assets/figures/example_selection_frequency.svg" alt="How often each protein was chosen across the 25 folds; IL-17C, OSM, IL6 and TWEAK in the signature" loading="lazy"></div>
-<figcaption markdown>Which proteins were chosen, and how often over the 25 folds. Blue dots: the signature.</figcaption>
+<figcaption markdown>Which proteins were chosen, and how often over the 25 folds. Navy: the signature; the dotted line is its threshold.</figcaption>
 </figure>
 
 ## 3. How to read it
 
-- **AUC 0.98**: the logistic regression ranks a random case above a random control
-  98 times in 100. An AUC of 0.5 is a coin toss; 1 is perfect.
-- **Two models, one answer**: logistic regression and random forest reach almost the same AUC.
-- **The signature**: IL-17C and OSM are chosen in every fold, IL6 in almost every fold, TWEAK in
-  half of them. The synthetic data were built with IL-17C, OSM and IL6 higher in cases.
-- **The ROC curve**: the closer to the top-left corner, the better the prediction.
+- **AUC 0.98**: a random case is ranked above a random control 98 times in 100. 0.5 is a coin
+  toss; 1 is perfect.
+- **Two models, one answer**: both reach almost the same AUC.
+- **The signature**: IL-17C and OSM in every fold, IL6 in almost every fold, TWEAK in half. The
+  synthetic data have IL-17C, OSM and IL6 higher in cases.
+
+## 4. Explain the signature (SHAP)
+
+```python
+from signatomics.signature import explain_signature, plot_shap
+
+shap = explain_signature(result)
+plot_shap(shap)
+```
+
+<div class="sg-example" markdown>
+<p class="tag">Output</p>
+
+```text
+--8<-- "outputs/explain_signature.txt"
+```
+
+</div>
+
+<figure class="sg-chart" markdown>
+<div class="sg-plot" data-src="../../assets/figures/example_shap.json"><img src="../../assets/figures/example_shap.svg" alt="SHAP beeswarm: IL-17C, OSM, IL6 and TWEAK, one dot per person; high levels push towards case" loading="lazy"></div>
+<figcaption markdown>Each dot is one person. Right of the line: towards case. Colour: protein level, blue low, crimson high.</figcaption>
+</figure>
+
+- **SHAP value**: how much one protein moved one person's prediction, for people the model had
+  not seen.
+- **IL-17C at the top** moves the predictions most: a high level (crimson, right) pushes towards case.
+  TWEAK, close to the line, adds little.
 
 ??? "How it works"
 

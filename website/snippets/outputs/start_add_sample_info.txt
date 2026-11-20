@@ -1,4 +1,4 @@
-Sample metadata added
-  matched on:       SampleID (NPX data) = sample_id (your sample metadata)
-  matched:          38 of 38 sample IDs in the NPX data
-  not in NPX data:  P07, P20
+Sample information added
+        matched on       SampleID (NPX data) = sample_id (your sample information)
+  [ok]  matched          39/39 sample IDs
+        not in NPX data  P20

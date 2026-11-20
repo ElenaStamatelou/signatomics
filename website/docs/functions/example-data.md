@@ -1,6 +1,6 @@
 ---
 title: "Example data: synthetic Olink NPX data to try signatomics"
-description: "example_file, example_data and example_samples: a synthetic two-plate Olink Target 96 study with sample metadata, to try every function without data of your own."
+description: "example_file, example_data and example_samples: a synthetic two-plate Olink Target 96 study with sample information, to try every function without data of your own."
 ---
 
 # Example data
@@ -53,7 +53,7 @@ checks have something to find:
 
 ## `example_samples`
 
-The sample metadata that go with `example_data` and `example_file`: one row per person, with `sample_id`, `group`
+The sample information that go with `example_data` and `example_file`: one row per person, with `sample_id`, `group`
 (`"case"` / `"control"`), `age` and `sex`. Synthetic values.
 
 ```python

@@ -11,7 +11,18 @@ hide:
 
 <ol class="sg-route" aria-label="Statistical analysis route"><li class="done"><span class="dot"></span><a href="../compare-groups/">Compare groups</a></li><li class="done here"><span class="dot"></span>Correlate</li><li><span class="dot"></span>Before and after (coming)</li></ol>
 
-`correlate` tells you which proteins rise or fall with a number, such as age, BMI or a lab value.
+<div class="sg-io io-stat" role="group" aria-label="correlate: from the analysis table and a number column to a results table and a volcano plot">
+<div class="io-card">
+--8<-- "io/wide-group.svg"
+<div><p class="io-k">In</p><p class="io-v">Analysis table + a number column</p><p class="io-s">such as age, BMI or a lab value</p></div></div>
+<div class="io-fn"><span class="io-codes"><code>correlate</code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
+<div class="io-card">
+--8<-- "io/results-volcano.svg"
+<div><p class="io-k">Out</p><p class="io-v">Results table + volcano plot</p><p class="io-s">one row per protein: correlation, p, FDR</p></div></div>
+<p class="io-meta"><strong>You need:</strong> the <a href="../analysis-table/">analysis table</a> · <strong>Time:</strong> 3 min</p>
+</div>
+
+Shows which proteins rise or fall with a number.
 
 ## 1. Run it
 

@@ -11,8 +11,18 @@ hide:
 
 <ol class="sg-route" aria-label="Statistical analysis route"><li class="done here"><span class="dot"></span>Compare groups</li><li class="done"><span class="dot"></span><a href="../correlate/">Correlate</a></li><li><span class="dot"></span>Before and after (coming)</li></ol>
 
-`compare_groups` tests every protein between groups, such as cases and controls, and tells you
-which ones differ. `plot_volcano` shows all proteins in one chart.
+<div class="sg-io io-stat" role="group" aria-label="compare_groups: from the analysis table and a group column to a results table and a volcano plot">
+<div class="io-card">
+--8<-- "io/wide-group.svg"
+<div><p class="io-k">In</p><p class="io-v">Analysis table + a group column</p><p class="io-s">such as case / control</p></div></div>
+<div class="io-fn"><span class="io-codes"><code>compare_groups</code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
+<div class="io-card">
+--8<-- "io/results-volcano.svg"
+<div><p class="io-k">Out</p><p class="io-v">Results table + volcano plot</p><p class="io-s">one row per protein: difference, p, FDR</p></div></div>
+<p class="io-meta"><strong>You need:</strong> the <a href="../analysis-table/">analysis table</a> · <strong>Time:</strong> 5 min</p>
+</div>
+
+Tests every protein between groups and shows which ones differ.
 
 ## 1. Run it
 

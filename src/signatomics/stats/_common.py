@@ -97,9 +97,9 @@ def result_lines(out: pd.DataFrame, alpha: float, skipped: list, effect=None) ->
              + (f"; not tested: {len(skipped)}, in .not_tested" if skipped else "")]
     sig = out[out["fdr"] < alpha]
     if sig.empty:
-        lines.append(f"FDR < {alpha}: none (lowest FDR {_fmt_p(out['fdr'].min())})")
+        lines.append(f"FDR < {alpha}: 0/{len(out)} proteins (lowest FDR {_fmt_p(out['fdr'].min())})")
         return lines
-    lines.append(f"FDR < {alpha}: {_n(len(sig), 'protein')}")
+    lines.append(f"FDR < {alpha}: {len(sig)}/{len(out)} proteins")
     rows = [[str(r["protein"])] + ([effect(r)] if effect else []) + [f"FDR {_fmt_p(r['fdr'])}"]
             for _, r in sig.head(8).iterrows()]
     lines += table_lines(rows)

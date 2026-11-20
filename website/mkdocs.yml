@@ -84,7 +84,7 @@ nav:
           - Data import: learn/data-import.md
           - Quality control: learn/quality-control.md
           - Bridging: learn/bridging.md
-          - Sample metadata: learn/sample-metadata.md
+          - Sample information: learn/sample-metadata.md
           - Analysis table: learn/analysis-table.md
       - Statistical analysis:
           - Compare groups: learn/compare-groups.md
@@ -98,7 +98,7 @@ nav:
           - Data import: functions/reading.md
           - Quality control: functions/quality.md
           - Bridging: functions/bridging.md
-          - Sample metadata: functions/samples.md
+          - Sample information: functions/samples.md
           - Analysis table: functions/analysis-table.md
       - Statistical analysis:
           - Statistics: functions/stats.md

@@ -1,0 +1,9 @@
+SHAP values: group = case, logistic regression
+  people      58, each explained in the 5 folds that left them out
+  scale       log-odds of case; positive values push towards case
+  features    4 signature proteins; 19 proteins chosen in at least one fold
+  importance  mean |SHAP|, share of folds that chose it
+    IL-17C   1.307   100%
+    OSM      1.123   100%
+    IL6      0.835    96%
+    TWEAK    0.266    52%

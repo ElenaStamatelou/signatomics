@@ -5,7 +5,18 @@ import signatomics.olink
 
 
 def test_package_has_a_version():
-    assert signatomics.__version__ == "0.1.0"
+    """The version in the package matches pyproject.toml (and CITATION.cff), so a release
+    cannot go out with two different version numbers."""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    pyproject = re.search(r'^version = "([^"]+)"', (root / "pyproject.toml").read_text(encoding="utf-8"), re.M)
+    citation = re.search(r"^version: (\S+)", (root / "CITATION.cff").read_text(encoding="utf-8"), re.M)
+    assert re.fullmatch(r"\d+\.\d+\.\d+", signatomics.__version__)
+    if pyproject:                      # the source tree (not an installed copy without it)
+        assert signatomics.__version__ == pyproject.group(1)
+    if citation:
+        assert signatomics.__version__ == citation.group(1)
 
 
 def test_olink_public_functions_one_per_step():

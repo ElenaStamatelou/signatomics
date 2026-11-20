@@ -169,7 +169,7 @@ def compare_groups(table: pd.DataFrame, group: str, *, test: str = "welch", refe
     Parameters
     ----------
     table : the analysis table from ``to_wide`` (one row per sample, one column per protein,
-        your sample metadata included), or any table with ``proteins=`` given.
+        your sample information included), or any table with ``proteins=`` given.
     group : the column that holds the groups, e.g. ``"diabetes"``. Samples without a group are
         left out and counted in the report.
     test : ``"welch"`` (default) or ``"mann-whitney"``; see the module text. The same test is

@@ -1,0 +1,24 @@
+# Runs the tests on every push and pull request, on every Python version signatomics promises
+# (>= 3.10). A change made after a release was tested is tested again here; release.yml tests the
+# built package once more before anything is published.
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:          # also a "Run workflow" button on GitHub
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false        # show every version that fails, not only the first
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install pytest ".[olink]"
+      - run: pytest -q

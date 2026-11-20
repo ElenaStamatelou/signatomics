@@ -56,6 +56,7 @@ class Fold:
     test_index: np.ndarray
     predictions: dict            # model -> array (binary: P(positive); multiclass: n x classes; continuous: value)
     metrics: dict = field(default_factory=dict)   # model -> {metric: value}
+    fitted: dict = field(default_factory=dict)    # keep_models=True: model -> (estimator, X_train, X_test, names)
 
 
 def _quiet():
@@ -140,12 +141,13 @@ def _score(task, y_true, pred, classes):
 
 def run_cv(P: pd.DataFrame, C: pd.DataFrame | None, y: np.ndarray, task: str, *, models=MODELS,
            n_splits=5, n_repeats=5, inner=5, seed=0, top_k=None, train_fraction=1.0,
-           fixed_panel: list | None = None, classes=None) -> list[Fold]:
+           fixed_panel: list | None = None, classes=None, keep_models: bool = False) -> list[Fold]:
     """Run the repeated outer cross-validation and return one ``Fold`` per fold.
 
     P: proteins (rows = samples), C: covariates already numeric (or None), y: 0/1 (binary), class
     codes (multiclass) or values (continuous). ``fixed_panel`` skips the selection and uses these
     protein columns in every fold (only for comparing proteins: its AUC is optimistic).
+    ``keep_models`` keeps every fitted model with its training and test matrices (for SHAP values).
     """
     _quiet()
     rng = np.random.default_rng(seed)
@@ -180,7 +182,8 @@ def run_cv(P: pd.DataFrame, C: pd.DataFrame | None, y: np.ndarray, task: str, *,
             csc = StandardScaler().fit(cimp.transform(Cv[tr]))
             blocks_tr.append(csc.transform(cimp.transform(Cv[tr])))
             blocks_te.append(csc.transform(cimp.transform(Cv[te])))
-        preds, mets = {}, {}
+        preds, mets, fitted = {}, {}, {}
+        feat = [names[j] for j in sel] + ([] if Cv is None else list(C.columns))
         for model in models:
             if not blocks_tr:                              # nothing chosen: predict what the training data say
                 if task == "multiclass":
@@ -190,6 +193,8 @@ def run_cv(P: pd.DataFrame, C: pd.DataFrame | None, y: np.ndarray, task: str, *,
             else:
                 est = _predictor(model, task, seed + i).fit(np.hstack(blocks_tr), y[tr])
                 pr = _predict(est, np.hstack(blocks_te), task)
+                if keep_models:
+                    fitted[model] = (est, np.hstack(blocks_tr), np.hstack(blocks_te), feat)
                 if task == "multiclass" and pr.shape[1] != len(classes):     # a class missing in training
                     full = np.zeros((len(te), len(classes)))
                     full[:, est.classes_] = pr
@@ -199,7 +204,7 @@ def run_cv(P: pd.DataFrame, C: pd.DataFrame | None, y: np.ndarray, task: str, *,
         coef = {names[j]: float(score[j]) for j in sel}
         folds.append(Fold(repeat=i // n_splits, fold=i % n_splits, n_train=len(tr), n_test=len(te),
                           selected=[names[j] for j in sel], coef=coef, test_index=te,
-                          predictions=preds, metrics=mets))
+                          predictions=preds, metrics=mets, fitted=fitted))
     return folds
 
 

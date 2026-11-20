@@ -77,7 +77,7 @@ def test_sample_qc_finds_the_abnormal_sample():
     rep = qc_report(df, outlier_sd=3, verbose=False)
     table = rep.samples
     assert table.loc[table["outlier"], "SampleID"].tolist() == ["S07"]
-    assert "outliers:       1 of 60 samples: S07 (more than 3 SD" in str(rep)
+    assert "[!]   outliers (>3 SD)  1/60 samples: S07" in str(rep)
     fig = plot_sample_qc(df, sd=3)
     assert any(t.name and "outlier" in t.name for t in fig.data)
 
@@ -119,3 +119,20 @@ def test_every_chart_follows_the_one_style():
         names = " ".join(str(t.name) for t in fig.data) + fig.layout.title.text
         assert "bridging sample" not in names and "assay" not in title.lower()
         assert fig.layout.legend.yref == "container"
+
+
+def test_npx_strip_marks_proteins_mostly_below_the_lod():
+    import signatomics.olink as so
+    data = so.read_npx(so.example_file(1), verbose=False)
+    fig = so.plot_npx_strip(data)
+    report = so.qc_report(data, verbose=False)
+    prot = report.proteins
+    mostly_below = set(prot.loc[prot["below_lod"] > 0.75, "Assay"].astype(str))
+    ticks = [t for ax in ("xaxis", "xaxis2") if fig.layout[ax] and fig.layout[ax].ticktext
+             for t in fig.layout[ax].ticktext]
+    marked = {t.split(">")[1].split("<")[0] for t in ticks if t.startswith("<span")}
+    assert marked == mostly_below                                # the crimson names: > 75% below the LOD
+    assert len(fig.layout.shapes) == len(marked)                 # one band per flagged protein
+    assert "shaded = below the LOD in more than 75%" in fig.layout.title.text
+    off = so.plot_npx_strip(data, max_below_lod=None)
+    assert not off.layout.shapes

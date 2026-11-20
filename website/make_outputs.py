@@ -21,7 +21,8 @@ from pathlib import Path
 import pandas as pd
 
 import signatomics.olink as so
-from signatomics.signature import find_signature, learning_curve, protein_contributions, selection_curve
+from signatomics.signature import (explain_signature, find_signature, learning_curve, protein_contributions,
+                                   selection_curve)
 from signatomics.stats import compare_groups, correlate
 
 warnings.filterwarnings("ignore")
@@ -67,12 +68,15 @@ def example():
     save("add_sample_info_plate1", lambda: printed(so.add_sample_info, plate1, samples1, on="sample_id"))
 
     # Start: one plate, all the way to a first group comparison (Elena, 17 Nov 2026)
-    start_clean = quiet(so.apply_qc, plate1, drop_samples=["P07"])
+    start_clean = quiet(so.apply_qc, plate1)                 # Start: only look at outliers, keep them
+    save("start_apply_qc", lambda: printed(so.apply_qc, plate1))
     save("start_add_sample_info", lambda: printed(so.add_sample_info, start_clean, samples1, on="sample_id"))
     start_table = quiet(so.to_wide, quiet(so.add_sample_info, start_clean, samples1, on="sample_id"))
     save("start_to_wide", lambda: printed(so.to_wide, quiet(so.add_sample_info, start_clean, samples1,
                                                                  on="sample_id")))
     save("start_compare_groups", lambda: printed(compare_groups, start_table, "group", reference="control"))
+    start_sig = quiet(find_signature, start_table, "group", positive="case")
+    save("start_find_signature", lambda: start_sig)
 
     both = pd.concat([quiet(so.read_npx, so.example_file(1)), quiet(so.read_npx, so.example_file(2))],
                      ignore_index=True)
@@ -103,6 +107,7 @@ def example():
 
     result = quiet(find_signature, table, "group", positive="case")
     save("find_signature", lambda: result)
+    save("explain_signature", lambda: printed(explain_signature, result))
     check = quiet(protein_contributions, result)
     save("protein_contributions", lambda: check)
     save("protein_contributions_table",

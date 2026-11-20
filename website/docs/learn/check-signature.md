@@ -11,8 +11,19 @@ hide:
 
 <ol class="sg-route" aria-label="Machine learning route"><li class="done"><span class="dot"></span><a href="../find-signature/">Find a signature</a></li><li class="done here"><span class="dot"></span>Check the signature</li></ol>
 
-Three checks on a signature from [Find a signature](find-signature.md): what each protein adds,
-whether more people would help, and how many proteins are enough.
+<div class="sg-io io-ml" role="group" aria-label="protein_contributions, learning_curve and selection_curve: three checks on a signature">
+<div class="io-card">
+--8<-- "io/signature.svg"
+<div><p class="io-k">In</p><p class="io-v">A signature</p><p class="io-s">from Find a signature</p></div></div>
+<div class="io-fn"><span class="io-many">3 functions</span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
+<div class="io-card">
+--8<-- "io/curves.svg"
+<div><p class="io-k">Out</p><p class="io-v">Three checks</p><p class="io-s">what each protein adds; whether more people or more proteins would help</p></div></div>
+<p class="io-meta"><strong>Functions:</strong> <code>protein_contributions</code>, <code>learning_curve</code>, <code>selection_curve</code> · <strong>You need:</strong> the result of <a href="../find-signature/">Find a signature</a> · <strong>Time:</strong> 10 min</p>
+</div>
+
+Three checks: what each protein adds, whether more people would help, and how many proteins are
+enough.
 
 ## 1. Run it
 
@@ -48,7 +59,7 @@ Each check reruns the folds of `find_signature`: one to two minutes on the examp
 
 <figure class="sg-chart" markdown>
 <div class="sg-plot" data-src="../../assets/figures/example_contributions.json"><img src="../../assets/figures/example_contributions.svg" alt="Each protein's AUC alone and the panel's AUC without it" loading="lazy"></div>
-<figcaption markdown>What each protein adds: its AUC alone (orange) and the panel's AUC without it (blue). Dashed: the full panel.</figcaption>
+<figcaption markdown>What each protein adds: its AUC alone (ochre) and the panel's AUC without it (navy). Dotted line: the full panel.</figcaption>
 </figure>
 
 <figure class="sg-chart" markdown>

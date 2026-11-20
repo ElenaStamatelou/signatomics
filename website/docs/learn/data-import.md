@@ -9,10 +9,20 @@ hide:
 
 # Data import
 
-<ol class="sg-route" aria-label="Preprocessing route"><li class="done here"><span class="dot"></span>Data import</li><li class="done"><span class="dot"></span><a href="../quality-control/">Quality control</a></li><li class="done opt"><span class="dot"></span><a href="../bridging/">Bridging</a></li><li class="done"><span class="dot"></span><a href="../sample-metadata/">Sample metadata</a></li><li class="done"><span class="dot"></span><a href="../analysis-table/">Analysis table</a></li></ol>
+<ol class="sg-route" aria-label="Preprocessing route"><li class="done here"><span class="dot"></span>Data import</li><li class="done"><span class="dot"></span><a href="../quality-control/">Quality control</a></li><li class="done opt"><span class="dot"></span><a href="../bridging/">Bridging</a></li><li class="done"><span class="dot"></span><a href="../sample-metadata/">Sample information</a></li><li class="done"><span class="dot"></span><a href="../analysis-table/">Analysis table</a></li></ol>
 
-`read_npx` reads the NPX file that Olink's software exports and gives back one standard table:
-one row per sample and protein.
+<div class="sg-io" role="group" aria-label="read_npx: from an NPX file to the long table">
+<div class="io-card">
+--8<-- "io/npx-file.svg"
+<div><p class="io-k">In</p><p class="io-v">NPX file</p><p class="io-s">.csv, .txt, .xlsx or .parquet; long or wide</p></div></div>
+<div class="io-fn"><span class="io-codes"><code>read_npx</code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
+<div class="io-card">
+--8<-- "io/long-table.svg"
+<div><p class="io-k">Out</p><p class="io-v">Long table</p><p class="io-s">one row per sample and protein</p></div></div>
+<p class="io-meta"><strong>You need:</strong> the NPX file exported by Olink's software, or the <a href="../example-data/">example data</a> · <strong>Time:</strong> 2 min</p>
+</div>
+
+Long and wide exports both give the same standard table.
 
 ## 1. Run it
 

@@ -5,9 +5,14 @@ description: "Quality control for Olink NPX data in Python: QC status, detection
 
 # Quality control
 
-Quality control has two halves: first **look** ([`qc_report`](#qc_report) and the
-[charts](#charts-for-this-step)), then **decide** ([`apply_qc`](#apply_qc)).
+Check the quality of your NPX data, then remove what should not go into the analysis.
 { .lede }
+
+| Step | Function | What it does | Your data |
+|---|---|---|---|
+| 1. Check | [`qc_report`](#qc_report) | lists QC status, proteins below the LOD and outlier samples | unchanged |
+| 2. See | [charts](#charts-for-this-step) | show the same checks as charts | unchanged |
+| 3. Clean | [`apply_qc`](#apply_qc) | removes control samples, FAIL samples and the samples you name, and reports each removal | returns a cleaned copy |
 
 ## `qc_report`
 
@@ -29,7 +34,7 @@ It checks:
 - samples measured twice on the same plate (duplicate sample IDs) and bridge samples;
 - proteins below the LOD in more than 75% of the samples (a sign of data quality);
 - outliers: samples whose median or spread over all proteins lies more than 3 SD from the
-  others (Olink's standard sample check), reported as a count with their IDs.
+  others, reported as a count with their IDs.
 
 With `group`, it also checks whether a group is missing from a plate, and whether
 detectability differs between groups.
@@ -39,8 +44,8 @@ detectability differs between groups.
 | Argument | Type | Default | Meaning |
 |---|---|---|---|
 | `npx` | DataFrame | — | table from `read_npx` |
-| `group` | str | `None` | a column of your sample metadata, e.g. `"diabetes"` |
-| `samples` | path or DataFrame | `None` | your sample metadata, when `group` is a column there: it is only looked up, and `npx` stays as it is |
+| `group` | str | `None` | a column of your sample information, e.g. `"diabetes"` |
+| `samples` | path or DataFrame | `None` | your sample information, when `group` is a column there: it is only looked up, and `npx` stays as it is |
 | `on` | str | `None` | with `samples`: the column that holds the same IDs as `SampleID` |
 | `max_below_lod` | float 0–1 | `0.75` | proteins below the LOD in more than this share of the samples are *reported*, as a sign of data quality; they stay in the data |
 | `outlier_sd` | float | `3.0` | a measurement whose median or IQR over all proteins is more than this many standard deviations from the mean (per panel) is reported as odd |
@@ -74,7 +79,7 @@ Why a group missing from a plate matters:
 
 --8<-- "group-plate.html"
 
-Samples without sample metadata (no match in your sample metadata) are left out of the group counts.
+Samples without sample information (no match in your sample information) are left out of the group counts.
 
 **Errors.** `KeyError` when `group` is missing from the columns: give `samples=` and `on=`. `ValueError` for `samples` without `on`.
 
@@ -92,7 +97,7 @@ rep.samples[rep.samples["outlier"]]
 ```
 
 The odd measurement is sample 249 on plate 2: about 5 NPX too low on almost every protein,
-although it passed Olink's own QC (PASS). The dataset's authors removed it as well.
+although its QC status is PASS. The dataset's authors removed it as well.
 
 ---
 
@@ -115,7 +120,7 @@ apply_qc(npx, *, drop_controls=True, drop_fail=True, drop_warnings=False, drop_e
 | `drop_controls` | bool | `True` | remove control samples and control assays |
 | `drop_samples` | list or dict | `None` | samples **you** decided to remove (e.g. an outlier from `qc_report`). A list removes all measurements of those samples; a dict `{sample ID: PlateID}` removes only the one on that plate. IDs are compared after tidying, as in [`add_sample_info`](samples.md#add_sample_info) |
 | `drop_empty` | bool | `True` | remove measurements without any value |
-| `drop_fail` | bool | `True` | remove measurements with QC status FAIL (as Olink's own cleaning does) |
+| `drop_fail` | bool | `True` | remove measurements with QC status FAIL |
 | `drop_warnings` | bool | `False` | also remove measurements with QC status WARN; by default they are kept and counted in `qc_report` |
 | `repeats` | str | `"prefer_pass_then_last"` | for a sample measured more than once on the same plate: keep a passed measurement, and of those the last one (usually the rerun). Other options: `"first"`, `"last"`, `"keep_all"` |
 | `max_below_lod` | float 0–1 | `None` | remove proteins below the LOD in more than this share. Default: **keep all proteins**; removing them is usually not advised (see the note below) |
@@ -130,12 +135,10 @@ bridging needs.
 `df.attrs["qc_applied"]`.
 
 !!! note "Why all proteins are kept by default"
-    Olink advises excluding proteins with a large share of samples below the LOD, with the
-    cutoff "decided on a study basis", and also warns that some of the most distinct biomarkers
-    are low proteins. In practice cutoffs of 50% are common. signatomics reports proteins above
-    75% as a sign of data quality and keeps them: a protein below the LOD in one group and above
-    it in another can be a biomarker, and proteins without information drop out of the analysis
-    anyway. Look at `qc_report(..., group=...)` or `plot_below_lod(..., group=...)` first.
+    signatomics reports proteins below the LOD in more than 75% of the samples and keeps them:
+    a protein below the LOD in one group and above it in another can be a biomarker, and
+    proteins without information drop out of the analysis anyway. To remove them, set
+    `max_below_lod` (a cutoff of 0.5 is common). Look at `qc_report(..., group=...)` or `plot_below_lod(..., group=...)` first.
 
 **Errors.** `ValueError` for an unknown `repeats` rule.
 
@@ -172,8 +175,8 @@ plot_below_lod(npx, *, group=None, samples=None, on=None, max_below_lod=None,
 |---|---|---|
 | `npx` | — | table with a `LOD` column |
 | `group` | `None` | one bar per group (at most 3), proteins sorted by the difference between groups |
-| `samples`, `on` | `None` | your sample metadata and its ID column, when `group` is a column there (as in `qc_report`) |
-| `max_below_lod` | `None` | draw a threshold line; proteins above it in red (what `apply_qc(max_below_lod=...)` would remove) |
+| `samples`, `on` | `None` | your sample information and its ID column, when `group` is a column there (as in `qc_report`) |
+| `max_below_lod` | `None` | draw a threshold line; proteins above it in crimson (what `apply_qc(max_below_lod=...)` would remove) |
 | `only_with_below` | `True` | show only proteins with at least one value below the LOD |
 
 **Errors.** `ValueError` without a `LOD` column, or with more than 3 groups.
@@ -185,31 +188,32 @@ plot_below_lod(npx, *, group=None, samples=None, on=None, max_below_lod=None,
 
 ### `plot_npx_strip`
 
-Every measurement as a dot, per protein, with groups side by side and the LOD as a red dot.
+Every measurement as a dot, per protein, with groups side by side and the LOD as a short crimson line.
 The dots of a protein lie on one vertical line, half transparent, so the chart stays narrow for
 many proteins. Values below the LOD are drawn **hollow**. For panels with more than 96 proteins
 it shows the 48 with the most values below the LOD, unless you choose `proteins`.
 
 ```python
 plot_npx_strip(npx, *, group=None, samples=None, on=None, proteins=None, per_row=48,
-               order="name", show_ids=False, max_proteins=96) -> Figure
+               order="median", show_ids=False, max_proteins=96, max_below_lod=0.75) -> Figure
 ```
 
 | Argument | Default | Meaning |
 |---|---|---|
 | `group` | `None` | colour by this column (at most 3 groups) |
-| `samples`, `on` | `None` | your sample metadata and its ID column, when `group` is a column there |
+| `samples`, `on` | `None` | your sample information and its ID column, when `group` is a column there |
 | `proteins` | `None` | list of protein names to show; default all |
 | `per_row` | `48` | proteins per row; long lists are split over rows |
-| `order` | `"name"` | `"name"` (alphabetical) or `"below_lod"` (most below LOD first) |
+| `order` | `"median"` | `"median"` (highest median NPX first), `"name"` (alphabetical) or `"below_lod"` (most below LOD first) |
 | `show_ids` | `False` | sample IDs in the hover text |
 | `max_proteins` | `96` | above this many proteins, a selection is shown unless `proteins` is given (the subtitle says which) |
+| `max_below_lod` | `0.75` | proteins below the LOD in more than this share get a light crimson band and a crimson name; `None` turns it off. Every protein's share is in the hover text of its LOD line |
 
 **Errors.** `ValueError` when no protein is left to plot, or with more than 3 groups.
 
 <figure class="sg-chart" markdown>
-<div class="sg-plot" data-src="../../assets/figures/npx_strip.json"><img src="../../assets/figures/npx_strip.svg" alt="Strip plot: NPX per protein for six proteins, coloured by diabetes group, with the detection limit as a red dot" loading="lazy"></div>
-<figcaption markdown>`plot_npx_strip(bridged, group="diabetes", proteins=[...])`: the six proteins whose detectability differs most between the groups. Hollow dots are below the detection limit (the red dot).</figcaption>
+<div class="sg-plot" data-src="../../assets/figures/npx_strip.json"><img src="../../assets/figures/npx_strip.svg" alt="Strip plot: NPX per protein for six proteins, coloured by diabetes group, with the detection limit as a short crimson line" loading="lazy"></div>
+<figcaption markdown>`plot_npx_strip(bridged, group="diabetes", proteins=[...])`: the six proteins whose detectability differs most between the groups. Hollow dots are below the detection limit (the crimson line).</figcaption>
 </figure>
 
 ### `plot_group_by_plate`
@@ -221,7 +225,7 @@ missing from a plate, plate differences can look like group differences.
 plot_group_by_plate(npx, group, *, samples=None, on=None) -> Figure
 ```
 
-**Input.** `group`: a column of your sample metadata; `samples` and `on` look it up, as in
+**Input.** `group`: a column of your sample information; `samples` and `on` look it up, as in
 `qc_report`. Uses
 [`qc_report(...).group_by_plate`](#qc_report).
 
@@ -232,10 +236,9 @@ plot_group_by_plate(npx, group, *, samples=None, on=None) -> Figure
 
 ### `plot_sample_qc`
 
-Each measurement as a dot: its median (x) against its spread (IQR, y) over all proteins. This is
-Olink's standard sample check. Dashed lines mark `sd` standard deviations, and outliers are drawn
-as large red rings. Colour and marker shape show the plate; there is one panel per Olink panel
-(up to 4).
+Each measurement as a dot: its median (x) against its spread (IQR, y) over all proteins. The
+shaded area covers `sd` standard deviations around the mean, and outliers get a crimson ring.
+Colour and marker shape show the plate; there is one chart panel per Olink panel (up to 4).
 
 ```python
 plot_sample_qc(npx, *, sd=3.0, show_ids=False) -> Figure
@@ -245,5 +248,5 @@ The numbers behind it: [`qc_report(...).samples`](#qc_report).
 
 <figure class="sg-chart" markdown>
 <div class="sg-plot" data-src="../../assets/figures/sample_qc.json"><img src="../../assets/figures/sample_qc.svg" alt="Scatter of each measurement's median against its spread over all proteins, with one outlier ringed in red" loading="lazy"></div>
-<figcaption markdown>`plot_sample_qc(data)` on PAD000040: the red ring is sample 249 on plate 2, about 5 NPX too low on almost every protein. Dashed lines: 3 SD from the others.</figcaption>
+<figcaption markdown>`plot_sample_qc(data)` on PAD000040: the crimson ring is sample 249 on plate 2, about 5 NPX too low on almost every protein. Shaded area: within 3 SD of the others.</figcaption>
 </figure>

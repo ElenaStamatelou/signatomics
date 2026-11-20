@@ -1,6 +1,6 @@
 ---
 title: "Learn: the route through Olink data in Python"
-description: "Lessons on Olink data in Python: preprocessing (data import, quality control, bridging, sample metadata, analysis table), statistical analysis (compare groups, correlate, adjust for confounders) and machine learning (find and check a biomarker signature)."
+description: "Lessons on Olink data in Python: preprocessing (data import, quality control, bridging, sample information, analysis table), statistical analysis (compare groups, correlate, adjust for confounders) and machine learning (find and check a biomarker signature)."
 hide:
   - toc
 ---

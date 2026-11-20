@@ -1,4 +1,4 @@
-"""Quality checks for Olink data: look first (``qc_report``), then decide (``apply_qc``).
+"""Quality control for Olink data: ``qc_report`` checks the data, ``apply_qc`` cleans it.
 
 Every choice that removes data is a visible argument with a sensible default, and everything
 that is removed is reported. Nothing is removed silently.
@@ -159,6 +159,8 @@ class QCReport:
     """Result of ``qc_report``: summary lines plus the tables behind them."""
 
     lines: list[str] = field(default_factory=list)
+    summary: str = ""                           # the counts in the title: "40 samples, 92 proteins, 1 plate"
+    left_out: list = field(default_factory=list)  # control samples / assays not checked
     measurements: pd.DataFrame | None = None    # one row per sample measurement (no controls)
     plates: pd.DataFrame | None = None          # one row per plate
     proteins: pd.DataFrame | None = None        # one row per protein (no control assays)
@@ -167,18 +169,18 @@ class QCReport:
     below_lod_by_group: pd.DataFrame | None = None  # share below LOD per protein and group
 
     def __str__(self) -> str:
-        return format_report("Quality report", self.lines)
+        return format_report("Quality report" + (f": {self.summary}" if self.summary else ""), self.lines)
 
     def __repr__(self) -> str:       # notebooks show the same text as print()
         return str(self)
 
 
 def _with_groups(npx: pd.DataFrame, samples, on) -> pd.DataFrame:
-    """The data with your sample metadata looked up (for group checks); the input is not changed."""
+    """The data with your sample information looked up (for group checks); the input is not changed."""
     if samples is None:
         return npx
     if on is None:
-        raise ValueError("Give on=..., the column in your sample metadata that holds the sample IDs.")
+        raise ValueError("Give on=..., the column in your sample information that holds the sample IDs.")
     from .samples import add_sample_info
     return add_sample_info(npx, samples, on=on, verbose=False)
 
@@ -197,9 +199,9 @@ def qc_report(npx: pd.DataFrame, *, group: str | None = None, samples=None, on: 
     Parameters
     ----------
     npx : table from ``read_npx`` (optionally with ``add_sample_info``).
-    group : a column of your sample metadata, e.g. ``"diabetes"``: adds the group checks (a group
+    group : a column of your sample information, e.g. ``"diabetes"``: adds the group checks (a group
         missing from a plate; proteins detectable in one group but not another).
-    samples, on : your sample metadata (a table or a path) and its ID column, when ``group`` is not
+    samples, on : your sample information (a table or a path) and its ID column, when ``group`` is not
         yet a column of ``npx``. They are only looked up; the table you get back is unchanged.
     max_below_lod : share (0-1) above which a protein is reported as "mostly below the LOD"
         (default 0.75). Only reported, as an indication of data quality: the proteins stay in.
@@ -242,27 +244,39 @@ def qc_report(npx: pd.DataFrame, *, group: str | None = None, samples=None, on: 
     n_ids = df["SampleID"].nunique()
     n_panels = df["Panel"].nunique() if "Panel" in df.columns else 1
     samples = _count_text(len(m), n_ids, n_panels)
-    rep.lines.insert(0, f"checked: {samples}, {df[protein].nunique()} proteins"
-                     + (f", {df['PlateID'].nunique()} plate{'s' if df['PlateID'].nunique() != 1 else ''}" if "PlateID" in df else "")
-                     + (f" ({' and '.join(left_out)} left out)" if left_out else ""))
+    n_prot = df[protein].nunique()
+    rep.summary = (f"{samples}, {n_prot} protein{'s' if n_prot != 1 else ''}"
+                   + (f", {df['PlateID'].nunique()} plate{'s' if df['PlateID'].nunique() != 1 else ''}"
+                      if "PlateID" in df else ""))
+    rep.left_out = left_out
     if "qc_warning" in m:
         n_warn, n_fail = int(m["warning"].sum()), int(m["fail"].sum())
-        rep.lines.append("QC status: " + f"{len(m) - n_warn - n_fail} PASS, {n_warn} WARN, {n_fail} FAIL"
+        mark = "[x]" if n_fail else "[!]" if n_warn else "[ok]"
+        parts = [f"{len(m) - n_warn - n_fail} PASS"]
+        long_lists = []
+        for word, rows in (("WARN", m["warning"]), ("FAIL", m["fail"])):
+            n = int(rows.sum())
+            if not n:
+                continue
+            ids = m.loc[rows, "SampleID"]
+            if show_ids and ids.nunique() <= 5:
+                parts.append(f"{n} {word} ({_ids(ids, show_ids)})")
+            else:
+                parts.append(f"{n} {word}")
+                if show_ids:
+                    long_lists.append([word, _ids(ids, show_ids)])
+        rep.lines.append(f"{mark} QC status: " + ", ".join(parts)
                          + (" (per sample and panel)" if n_panels > 1 else ""))
-        if show_ids:
-            rep.lines += table_lines([[word, _ids(m.loc[rows, "SampleID"], show_ids)]
-                                      for word, rows in (("WARN", m["warning"]), ("FAIL", m["fail"]))
-                                      if rows.any()])
+        rep.lines += table_lines(long_lists)
     else:
-        rep.lines.append("QC status: not checked (no QC status column)")
+        rep.lines.append("[!] QC status: not checked (no QC status column)")
     if m["empty"].any():
-        rep.lines.append(f"WARNING empty measurements (no NPX value at all): "
-                         f"{_ids(m.loc[m['empty'], 'SampleID'], show_ids)}")
+        rep.lines.append(f"[!] empty (no NPX value): {_ids(m.loc[m['empty'], 'SampleID'], show_ids)}")
     if m["repeat"].any():
-        rep.lines.append(f"measured twice: on the same plate (duplicate sample IDs): "
+        rep.lines.append(f"[!] measured twice: on the same plate (duplicate sample IDs): "
                          f"{_ids(m.loc[m['repeat'], 'SampleID'], show_ids)}")
     if m["bridging"].any():
-        rep.lines.append(f"bridge samples: {m.loc[m['bridging'], 'SampleID'].nunique()} (on more than one plate)")
+        rep.lines.append(f"bridge samples: {m.loc[m['bridging'], 'SampleID'].nunique()} (on >1 plate)")
     if _measure_col(df) is None:
         rep.lines.append("measured twice: not checked (no Index or WellID column)")
 
@@ -283,28 +297,24 @@ def qc_report(npx: pd.DataFrame, *, group: str | None = None, samples=None, on: 
             p = p.merge(df[[protein, "Assay"]].drop_duplicates(protein), on=protein, how="left")
         rep.proteins = p
         mostly = p[p["below_lod"] > max_below_lod]
-        rep.lines.append(f"below the LOD: {len(mostly)} of {len(p)} proteins, in more than "
-                         f"{max_below_lod:.0%} of the samples")
+        rep.lines.append(f"{'[!]' if len(mostly) else '[ok]'} below LOD (>{max_below_lod:.0%}): "
+                         f"{len(mostly)}/{len(p)} proteins")
     else:
-        rep.lines.append("below the LOD: not checked (no LOD column)")
+        rep.lines.append("[!] below LOD: not checked (no LOD column)")
 
     s = _sample_qc_table(df, sd=outlier_sd)
     rep.samples = s
     odd = s[s["outlier"]]
-    if len(odd):
-        unit = ("sample-panel measurements" if n_panels > 1
-                else "samples" if len(m) == n_ids else "measurements")
-        rep.lines.append(f"outliers: {len(odd)} of {len(s)} {unit}"
-                         + (f": {_ids(odd['SampleID'], show_ids)}" if show_ids else "")
-                         + f" (more than {outlier_sd:g} SD from the others in median or spread)")
-    else:
-        rep.lines.append("outliers: none")
+    unit = ("sample-panel measurements" if n_panels > 1
+            else "samples" if len(m) == n_ids else "measurements")
+    rep.lines.append(f"{'[!]' if len(odd) else '[ok]'} outliers (>{outlier_sd:g} SD): {len(odd)}/{len(s)} {unit}"
+                     + (f": {_ids(odd['SampleID'], show_ids)}" if show_ids and len(odd) else ""))
 
     if group:
         if group not in df.columns:
             raise KeyError(f"Group column '{group}' not found (did you run add_sample_info?).")
         if "PlateID" not in df.columns:
-            rep.lines.append("groups by plate: not checked (no PlateID column)")
+            rep.lines.append("[!] groups by plate: not checked (no PlateID column)")
         elif df["PlateID"].nunique() > 1:
             per_sample = df.drop_duplicates(["SampleID", "PlateID"])
             plates_of = per_sample.groupby("SampleID")["PlateID"].agg(
@@ -318,21 +328,18 @@ def qc_report(npx: pd.DataFrame, *, group: str | None = None, samples=None, on: 
                        if table.loc[g, pl] == 0 and table[pl].sum() >= 5]
             if missing:
                 rep.lines.append(
-                    "WARNING group mixed up with plate: " +
-                    "; ".join(f"'{g}' is missing from {pl}" for g, pl in missing) +
-                    ". A plate difference can then look like a group difference: bridge the plates "
-                    "before comparing groups.")
+                    "[!] group and plate: " +
+                    "; ".join(f"'{g}' missing from {pl}" for g, pl in missing))
             else:
-                rep.lines.append(f"groups by plate: every '{group}' group is on every plate")
+                rep.lines.append(f"[ok] groups by plate: every '{group}' group on every plate")
         if "LOD" in df.columns:
             by_group = _below_lod_by_group(df, group)
             rep.below_lod_by_group = by_group
             big = by_group[by_group["difference"] >= 0.30]
             if len(big):
                 rep.lines.append(
-                    f"LOD by group: {', '.join(map(str, big.index[:10]))}"
-                    + (f" ... ({len(big)} in total)" if len(big) > 10 else "")
-                    + f" (share below the LOD differs by 30 points or more between '{group}' groups)")
+                    f"[!] LOD by group (>=30 pts): {', '.join(map(str, big.index[:10]))}"
+                    + (f" ... ({len(big)} in total)" if len(big) > 10 else ""))
 
     if verbose:
         print(rep)
@@ -350,9 +357,9 @@ def apply_qc(npx: pd.DataFrame, *, drop_controls: bool = True, drop_fail: bool =
     ----------
     drop_controls : remove control samples (``SampleType`` other than SAMPLE: negative, plate
         and sample controls) and control assays (``AssayType`` other than protein).
-    drop_fail : remove measurements with QC status FAIL (default True, as Olink does).
+    drop_fail : remove measurements with QC status FAIL (default True).
     drop_warnings : also remove measurements with QC status WARN (default False: kept, and
-        counted in ``qc_report``; Olink's own cleaning keeps them too).
+        counted in ``qc_report``).
     drop_empty : remove measurements without any values.
     max_below_lod : remove proteins below the detection limit in more than this share of the
         measurements (0-1). Default ``None``: keep all proteins - a protein below LOD in one

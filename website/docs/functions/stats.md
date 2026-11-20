@@ -90,7 +90,7 @@ plot_volcano(result, *, alpha=0.05, labels=10) -> Figure
 ```
 
 For two groups x is the difference (log2 fold change), for a trend the slope, for a
-correlation r. Assays with an FDR below `alpha` are coloured, and the strongest `labels` of them
+correlation r. Proteins with an FDR below `alpha` are coloured, and the strongest `labels` of them
 are named; the dotted line marks the FDR cutoff.
 
 <figure class="sg-chart" markdown>

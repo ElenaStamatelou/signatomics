@@ -63,7 +63,7 @@ def test_matching_after_tidying_and_report(npx, sample_list):
 def test_unmatched_protein_samples_are_kept_and_reported(npx, sample_list):
     df = add_sample_info(npx, sample_list[sample_list["FIF ID"] != "B2"], on="FIF ID", verbose=False)
     assert df.loc[df["SampleID"] == "B2", "group"].isna().all()
-    assert any("missing from your sample metadata" in line and "B2" in line for line in df.attrs["sample_report"])
+    assert any(line.startswith("[!] no information") and "B2" in line for line in df.attrs["sample_report"])
 
 
 def test_clashing_columns_get_a_suffix(npx, sample_list):
@@ -91,13 +91,13 @@ def test_qc_report_finds_everything(npx, sample_list):
     df = add_sample_info(npx, sample_list, on="FIF ID", verbose=False)
     rep = qc_report(df, group="group", verbose=False)
     text = str(rep)
-    assert "QC status: 9 PASS, 2 WARN, 0 FAIL" in rep.lines
-    assert "  WARN   A3, A4" in rep.lines
-    assert "empty measurements (no NPX value at all): A4" in text
+    assert any(l.startswith("[!] QC status: 9 PASS, 2 WARN") for l in rep.lines)
+    assert "[!] QC status: 9 PASS, 2 WARN (A3, A4)" in rep.lines
+    assert "empty (no NPX value)" in text and "A4" in text
     assert "(duplicate sample IDs): A3" in text
-    assert "bridge samples: 1 (on more than one plate)" in rep.lines
-    assert "1 of 3" in text                                          # LOW mostly below LOD
-    assert "'pre' is missing from plate1" in text                      # group mixed up with plate
+    assert "bridge samples: 1 (on >1 plate)" in rep.lines
+    assert "1/3 proteins" in text                                    # LOW mostly below LOD
+    assert "'pre' missing from plate1" in text                         # group mixed up with plate
 
 
 def test_qc_report_changes_nothing(npx):
@@ -150,7 +150,7 @@ def test_detectability_difference_between_groups_is_reported():
     assert table.loc["X", "healthy"] == 1.0 and table.loc["X", "disease"] == 0.0
     assert table.loc["X", "difference"] == 1.0 and table.loc["Y", "difference"] == 0.0
     text = str(rep)
-    assert "LOD by group: X (share below the LOD differs by 30 points or more between 'group' groups)" in rep.lines
+    assert "[!] LOD by group (>=30 pts): X" in rep.lines
 
 
 def test_apply_qc_choices_are_respected(npx):
@@ -212,7 +212,7 @@ def test_controls_without_id_and_repeats_by_well(tmp_path):
     assert any("control samples: 2" in line for line in df.attrs["read_report"])
     rep = qc_report(df, verbose=False)
     text_rep = str(rep)
-    assert "(2 control samples left out)" in text_rep
+    assert rep.left_out == ["2 control samples"]
     assert "3 measurements of 2 samples" in text_rep                    # controls left out
     assert "(duplicate sample IDs): S1" in text_rep                                    # recognised by WellID
     clean = apply_qc(df, drop_warnings=False, verbose=False)
@@ -238,7 +238,7 @@ def test_add_sample_info_counts_controls_apart():
     data = so.read_npx(so.example_file(), verbose=False)
     out = so.add_sample_info(data, so.example_samples(1), on="sample_id", verbose=False)
     report = out.attrs["sample_report"]
-    assert "matched: 40 of 40 sample IDs in the NPX data" in report
-    assert "control samples: 8, without sample metadata" in report
-    assert not any(line.startswith("WARNING") for line in report)
+    assert "[ok] matched: 40/40 sample IDs" in report
+    assert "control samples: 8 (no sample information)" in report
+    assert not any(line.startswith(("WARNING", "[!]")) for line in report)
     assert len(out) == len(data)

@@ -1,6 +1,6 @@
 ---
 title: "The analysis table: Olink data with one row per sample in Python"
-description: "to_wide turns the long NPX table into the analysis table: one row per sample, one column per protein, your sample metadata in front. Every statistics and machine learning function uses it."
+description: "to_wide turns the long NPX table into the analysis table: one row per sample, one column per protein, your sample information in front. Every statistics and machine learning function uses it."
 hide:
   - toc
 ---
@@ -9,10 +9,20 @@ hide:
 
 # Analysis table
 
-<ol class="sg-route" aria-label="Preprocessing route"><li class="done"><span class="dot"></span><a href="../data-import/">Data import</a></li><li class="done"><span class="dot"></span><a href="../quality-control/">Quality control</a></li><li class="done opt"><span class="dot"></span><a href="../bridging/">Bridging</a></li><li class="done"><span class="dot"></span><a href="../sample-metadata/">Sample metadata</a></li><li class="done here"><span class="dot"></span>Analysis table</li></ol>
+<ol class="sg-route" aria-label="Preprocessing route"><li class="done"><span class="dot"></span><a href="../data-import/">Data import</a></li><li class="done"><span class="dot"></span><a href="../quality-control/">Quality control</a></li><li class="done opt"><span class="dot"></span><a href="../bridging/">Bridging</a></li><li class="done"><span class="dot"></span><a href="../sample-metadata/">Sample information</a></li><li class="done here"><span class="dot"></span>Analysis table</li></ol>
 
-`to_wide` turns your data into the analysis table: one row per sample, one column per protein,
-your sample metadata in front. Every statistics and machine learning function uses this table.
+<div class="sg-io" role="group" aria-label="to_wide: from the long table to the analysis table">
+<div class="io-card">
+--8<-- "io/long-table.svg"
+<div><p class="io-k">In</p><p class="io-v">Long table</p><p class="io-s">one row per sample and protein</p></div></div>
+<div class="io-fn"><span class="io-codes"><code>to_wide</code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
+<div class="io-card">
+--8<-- "io/wide-table.svg"
+<div><p class="io-k">Out</p><p class="io-v">Analysis table</p><p class="io-s">one row per sample, one column per protein; sample information in front (shaded)</p></div></div>
+<p class="io-meta"><strong>You need:</strong> a cleaned table with sample information (<a href="../sample-metadata/">Sample information</a>) · <strong>Time:</strong> 2 min</p>
+</div>
+
+Every statistics and machine learning function uses this table.
 
 ## 1. Run it
 
@@ -49,4 +59,4 @@ table.head()
 
 The table of values below the LOD, and every option: see [`to_wide`](../functions/analysis-table.md#to_wide).
 
-<div class="sg-lessonnav"><a href="../sample-metadata/">&larr; Sample metadata</a><a href="../compare-groups/">Compare groups: which proteins differ &rarr;</a></div>
+<div class="sg-lessonnav"><a href="../sample-metadata/">&larr; Sample information</a><a href="../compare-groups/">Compare groups: which proteins differ &rarr;</a></div>

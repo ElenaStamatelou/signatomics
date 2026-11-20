@@ -26,10 +26,22 @@
     return document.body.getAttribute("data-md-color-scheme") === "slate";
   }
 
+  /* dark mode: every chart colour gets its lighter twin (the site's own dark palette) */
+  var DARK = [["#2b4a9b", "#8ea9ef"], ["#b0344f", "#ec8fa3"], ["#b4610d", "#efab5f"],
+              ["#1b8a6b", "#5cc8a4"], ["#7a5aa6", "#b9a0e0"], ["#c9c9d1", "#4f525b"],
+              ["#6b6b73", "#a0a0aa"], ["#9a9aa3", "#7c7f88"], ["#1d1d1f", "#e8e8ec"],
+              ["43,74,155", "142,169,239"], ["176,52,79", "236,143,163"], ["180,97,13", "239,171,95"]];
+
+  function themed(text) {
+    if (!dark()) return JSON.parse(text);
+    DARK.forEach(function (pair) { text = text.split(pair[0]).join(pair[1]); });
+    return JSON.parse(text);
+  }
+
   function colours(layout) {
     var d = dark();
-    var ink = d ? "#e8e8ec" : "#0b0b0b", ink2 = d ? "#c4c4cc" : "#52514e";
-    var grid = d ? "#2c2f34" : "#e8e7e1", axis = d ? "#4a4d55" : "#c3c2b7";
+    var ink = d ? "#e8e8ec" : "#1d1d1f", ink2 = d ? "#c4c4cc" : "#6b6b73";
+    var grid = d ? "#2c2f34" : "#ececf1", axis = d ? "#4a4d55" : "#b9bbc2";
     var surface = d ? "#16181b" : "#ffffff";
     var u = { paper_bgcolor: surface, plot_bgcolor: surface, "font.color": ink2,
               "title.font.color": ink, "legend.font.color": ink2 };
@@ -39,32 +51,35 @@
         u[k + ".tickfont.color"] = ink2; u[k + ".title.font.color"] = ink2;
       }
     });
-    (layout.annotations || []).forEach(function (a, i) { u["annotations[" + i + "].font.color"] = ink2; });
     return u;
+  }
+
+  var CONFIG = { responsive: true, displaylogo: false, modeBarButtonsToRemove: ["lasso2d", "select2d"] };
+
+  function render(target, text) {
+    var spec = themed(text), layout = spec.layout || {};
+    delete layout.width; layout.autosize = true;
+    return window.Plotly.react(target, spec.data, layout, CONFIG)
+      .then(function () { return window.Plotly.relayout(target, colours(target.layout)); });
   }
 
   function draw(box) {
     if (box.dataset.state) return;
     box.dataset.state = "loading";
     Promise.all([loadLib(), fetch(box.dataset.src).then(function (r) {
-      if (!r.ok) throw new Error(r.status); return r.json();
+      if (!r.ok) throw new Error(r.status); return r.text();
     })]).then(function (res) {
-      var Plotly = res[0], spec = res[1], layout = spec.layout || {};
-      delete layout.width; layout.autosize = true;
       var target = document.createElement("div");
       target.className = "sg-plot-live";
+      target._sgSpec = res[1];                          /* kept, to redraw on a light/dark switch */
       box.replaceChildren(target);
-      return Plotly.newPlot(target, spec.data, layout,
-        { responsive: true, displaylogo: false, modeBarButtonsToRemove: ["lasso2d", "select2d"] })
-        .then(function () { Plotly.relayout(target, colours(target.layout)); box.dataset.state = "live"; });
+      return render(target, res[1]).then(function () { box.dataset.state = "live"; });
     }).catch(function () { box.dataset.state = "picture"; });   /* the picture stays */
   }
 
   function recolour() {
     if (!window.Plotly) return;
-    document.querySelectorAll(".sg-plot-live").forEach(function (el) {
-      window.Plotly.relayout(el, colours(el.layout));
-    });
+    document.querySelectorAll(".sg-plot-live").forEach(function (el) { render(el, el._sgSpec); });
   }
 
   function init() {

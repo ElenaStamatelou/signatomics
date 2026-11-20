@@ -1,6 +1,6 @@
 ---
 title: "Start: your first Olink analysis in Python"
-description: "Install signatomics, read an NPX file, take a first look, clean it, add your clinical data and compare groups with a volcano plot, on synthetic NPX data."
+description: "Install signatomics, read an NPX file, check its quality, add your sample information, compare groups with a volcano plot and find a biomarker signature explained with SHAP, on synthetic NPX data."
 hide:
   - navigation
   - toc
@@ -10,8 +10,8 @@ hide:
 
 # Your first analysis
 
-From an NPX file and your clinical data to a first volcano plot, in six steps. The example uses
-synthetic NPX data that comes with signatomics, so you get exactly the output shown here.
+From an NPX file to a volcano plot and a biomarker signature, in seven steps, on synthetic data
+that comes with signatomics: you get exactly the output shown here.
 { .lede }
 
 ## 1. Install
@@ -39,7 +39,6 @@ data = so.read_npx(so.example_file())      # your own file: so.read_npx("my_npx_
 
 </div>
 
-One plate: 40 samples, 8 of Olink's control samples, 92 proteins.
 [Data import](learn/data-import.md) explains the file formats.
 
 ## 3. Take a first look
@@ -49,18 +48,18 @@ so.plot_npx_strip(data)
 ```
 
 <figure class="sg-chart" markdown>
-<div class="sg-plot" data-src="../assets/figures/example_npx_strip.json"><img src="../assets/figures/example_npx_strip.svg" alt="Every NPX value per protein as a dot, with the detection limit as a red dot" loading="lazy"></div>
-<figcaption markdown>Each dot is one sample's NPX value for one protein. Red dot: the protein's detection limit (LOD); hollow dots lie below it.</figcaption>
+<div class="sg-plot" data-src="../assets/figures/example_npx_strip.json"><img src="../assets/figures/example_npx_strip.svg" alt="Every NPX value per protein as a dot, with the detection limit as a short crimson line" loading="lazy"></div>
+<figcaption markdown>Each dot is one sample. Crimson line: the detection limit (LOD); hollow dots lie below it. Shaded: more than 75% below.</figcaption>
 </figure>
 
-Proteins such as IL4, IL5 and IL13 lie mostly below the detection limit: there, the signal cannot
-be told apart from background noise.
+Below the LOD, the signal cannot be told apart from background noise.
 
-## 4. Clean
+## 4. Check the quality
 
 ```python
 so.qc_report(data)
-clean = so.apply_qc(data, drop_samples=["P07"])
+so.plot_sample_qc(data)
+clean = so.apply_qc(data)
 ```
 
 <div class="sg-example" markdown>
@@ -72,16 +71,21 @@ clean = so.apply_qc(data, drop_samples=["P07"])
 
 </div>
 
-`apply_qc` removes Olink's control samples and the FAIL sample P20. `drop_samples` removes what
-you decide: here the outlier P07. [Quality control](learn/quality-control.md) explains each line.
+<figure class="sg-chart" markdown>
+<div class="sg-plot" data-src="../assets/figures/example_sample_qc.json"><img src="../assets/figures/example_sample_qc.svg" alt="Each sample's median against its spread over all proteins; one outlier, P07, far to the left" loading="lazy"></div>
+<figcaption markdown>Each dot is one sample. Shaded area: within 3 SD of the others. P07 reads low on every protein.</figcaption>
+</figure>
+
+`apply_qc` removes the control samples and P20, whose measurement failed. The outlier P07 stays:
+remove an outlier only for a reason, such as a known lab problem ([Quality control](learn/quality-control.md)).
 
 ## 5. Add your clinical data
 
-Your sample metadata is a table of your own: one row per sample, with its group, age, sex or
+Your sample information is a table of your own: one row per sample, with its group, age, sex or
 other clinical data.
 
 ```python
-samples = so.example_samples(1)            # your own file: "my_sample_metadata.xlsx"
+samples = so.example_samples(1)            # your own file: "my_sample_information.xlsx"
 data = so.add_sample_info(clean, samples, on="sample_id")
 ```
 
@@ -94,8 +98,7 @@ data = so.add_sample_info(clean, samples, on="sample_id")
 
 </div>
 
-`on` names the column with the sample IDs. Every sample found its row; P07 and P20 were removed
-in step 4.
+`on` names the column with the sample IDs. Every sample found its row; P20 was removed in step 4.
 
 ## 6. Compare groups
 
@@ -121,12 +124,37 @@ plot_volcano(result)
 <figcaption markdown>Each dot is one protein: its difference (right = higher in cases) against how certain it is. Above the dotted line the FDR is below 0.05.</figcaption>
 </figure>
 
-IL-17C and OSM are higher in cases. [Compare groups](learn/compare-groups.md) explains the output
-and shows how to adjust for age and sex.
+IL-17C and OSM are higher in cases. Most other proteins lean a little to the right: P07, a control,
+reads low on every protein. [Compare groups](learn/compare-groups.md) explains more.
+
+## 7. Find a signature, explained with SHAP
+
+```python
+from signatomics.signature import find_signature, explain_signature, plot_shap
+
+result = find_signature(table, "group", positive="case")
+plot_shap(explain_signature(result))
+```
+
+<div class="sg-example" markdown>
+<p class="tag">Output</p>
+
+```text
+--8<-- "outputs/start_find_signature.txt"
+```
+
+</div>
+
+<figure class="sg-chart" markdown>
+<div class="sg-plot" data-src="../assets/figures/start_shap.json"><img src="../assets/figures/start_shap.svg" alt="SHAP beeswarm: IL-17C and OSM, one dot per person; high levels push towards case" loading="lazy"></div>
+<figcaption markdown>Each dot is one person. Right of the line: towards case. Colour: protein level, blue low, crimson high.</figcaption>
+</figure>
+
+Two proteins tell cases from controls in people the model has not seen (AUC 0.94).
+[Find a signature](learn/find-signature.md) explains more.
 
 ## Next
 
-- **[Learn](learn/index.md):** each step in detail, with a second plate (bridging), correlation
-  and machine learning.
+- **[Learn](learn/index.md):** each step in detail, plus bridging, correlation and signature checks.
 - **[Functions](functions/index.md):** every function with all its options.
 - **[Examples](examples/index.md):** the same steps on a real Olink study.

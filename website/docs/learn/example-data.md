@@ -1,6 +1,6 @@
 ---
 title: "Example Olink data to download and try: synthetic NPX files"
-description: "Synthetic Olink Target 96 data to practise with: two NPX files, sample metadata and a ready analysis table. Built into signatomics and free to download."
+description: "Synthetic Olink Target 96 data to practise with: two NPX files, sample information and a ready analysis table. Built into signatomics and free to download."
 hide:
   - toc
 ---
@@ -23,7 +23,7 @@ measured on two plates. People P29 to P40 are on both plates: the bridge samples
 |---|---|
 | [signatomics_example_plate1.csv](../assets/data/signatomics_example_plate1.csv) | NPX file of Plate 1: P01 to P40 and 8 controls, one row per sample and protein |
 | [signatomics_example_plate2.csv](../assets/data/signatomics_example_plate2.csv) | NPX file of Plate 2: P29 to P60 and 8 controls |
-| [signatomics_example_samples.xlsx](../assets/data/signatomics_example_samples.xlsx) | sample metadata: `sample_id`, `group` (case / control), `age`, `sex` |
+| [signatomics_example_samples.xlsx](../assets/data/signatomics_example_samples.xlsx) | sample information: `sample_id`, `group` (case / control), `age`, `sex` |
 | [signatomics_example_analysis_table.xlsx](../assets/data/signatomics_example_analysis_table.xlsx) | the analysis table, ready for statistics: one row per sample, one column per protein, after quality control and bridging |
 
 The NPX files have the columns of an Olink NPX file, so you can also try them in other software.
@@ -38,7 +38,7 @@ The same data comes with the package:
 import signatomics.olink as so
 
 so.example_file(1)          # path to the NPX file of Plate 1 (and example_file(2))
-so.example_samples()        # the sample metadata, as a table (example_samples(1): Plate 1 only)
+so.example_samples()        # the sample information, as a table (example_samples(1): Plate 1 only)
 so.example_data()           # both plates in one table
 ```
 

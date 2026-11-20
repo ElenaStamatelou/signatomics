@@ -13,9 +13,9 @@ build on it later.
 
 📖 **Documentation:** <https://signatomics.elenastamatelou.com>
 
-> **Status:** first release (version 0.1.0). The Olink module reads data, controls its quality,
-> bridges plates and adds your sample metadata; `signatomics.stats` compares groups and correlates;
-> `signatomics.signature` finds and checks a biomarker signature.
+> **Status:** version 0.2.0 (what changed: [CHANGELOG](CHANGELOG.md)). The Olink module reads data,
+> controls its quality, bridges plates and adds your sample information; `signatomics.stats` compares
+> groups and correlates; `signatomics.signature` finds, explains (SHAP) and checks a biomarker signature.
 > Function names may still change while the version starts with 0.
 > Bugs, questions and ideas: [open an issue](https://github.com/ElenaStamatelou/signatomics/issues).
 
@@ -38,13 +38,14 @@ Each step also exists on its own, with every choice visible: `read_npx`,
   applied, with every removal listed.
 - **Bridging:** per-protein plate correction, with the detection limits shifted along, and an
   independent PCA check.
-- **Sample metadata:** adds your sample metadata (demographics, clinical data, ...) and reports every ID
+- **Sample information:** adds your sample information (demographics, clinical data, ...) and reports every ID
   without a match.
 - **Analysis table:** `to_wide` gives one row per sample and one column per assay, the last step of preprocessing.
 - **Statistics:** `compare_groups` and `correlate` on every assay, with effect sizes, 95% intervals and
   an FDR; adjusting for covariates; `plot_volcano` and `plot_volcano_pair` (unadjusted | adjusted).
 - **Biomarker signature:** `find_signature` with nested cross-validation (binary, multiclass or a
-  number), then `protein_contributions`, `learning_curve` and `selection_curve`.
+  number), SHAP values with `explain_signature` and `plot_shap`, then `protein_contributions`,
+  `learning_curve` and `selection_curve`.
 - **Charts:** interactive Plotly charts in one style, colour-blind safe; sample IDs hidden by default.
 
 ## Install

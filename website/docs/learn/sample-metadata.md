@@ -1,23 +1,33 @@
 ---
-title: "Add sample metadata (clinical data) to Olink NPX data in Python"
-description: "add_sample_info merges your sample metadata (group, age, sex, clinical data) with the NPX data on the sample IDs, and lists every sample without a match."
+title: "Add sample information (clinical data) to Olink NPX data in Python"
+description: "add_sample_info merges your sample information (group, age, sex, clinical data) with the NPX data on the sample IDs, and lists every sample without a match."
 hide:
   - toc
 ---
 
 <p class="eyebrow">Preprocessing · step 4</p>
 
-# Sample metadata
+# Sample information
 
-<ol class="sg-route" aria-label="Preprocessing route"><li class="done"><span class="dot"></span><a href="../data-import/">Data import</a></li><li class="done"><span class="dot"></span><a href="../quality-control/">Quality control</a></li><li class="done opt"><span class="dot"></span><a href="../bridging/">Bridging</a></li><li class="done here"><span class="dot"></span>Sample metadata</li><li class="done"><span class="dot"></span><a href="../analysis-table/">Analysis table</a></li></ol>
+<ol class="sg-route" aria-label="Preprocessing route"><li class="done"><span class="dot"></span><a href="../data-import/">Data import</a></li><li class="done"><span class="dot"></span><a href="../quality-control/">Quality control</a></li><li class="done opt"><span class="dot"></span><a href="../bridging/">Bridging</a></li><li class="done here"><span class="dot"></span>Sample information</li><li class="done"><span class="dot"></span><a href="../analysis-table/">Analysis table</a></li></ol>
 
-`add_sample_info` puts what you know about each sample (group, age, sex, clinical data) next to
-its NPX values. Olink calls this table the *sample manifest*.
+<div class="sg-io" role="group" aria-label="add_sample_info: from the long table and your sample information to one table">
+<div class="io-card">
+--8<-- "io/long-plus-info.svg"
+<div><p class="io-k">In</p><p class="io-v">Long table + your sample information</p><p class="io-s">one row per sample: group, age, sex, clinical data</p></div></div>
+<div class="io-fn"><span class="io-codes"><code>add_sample_info</code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
+<div class="io-card">
+--8<-- "io/long-info.svg"
+<div><p class="io-k">Out</p><p class="io-v">Long table with sample information</p><p class="io-s">your columns added to every measurement (shaded)</p></div></div>
+<p class="io-meta"><strong>You need:</strong> the cleaned table, and your own table (Excel or CSV) with one row per sample · <strong>Time:</strong> 3 min</p>
+</div>
+
+**Sample information** is what you know about each sample: group, age, sex and other clinical data.
 
 ## 1. Run it
 
 ```python
-samples = so.example_samples()          # your own: "my_sample_metadata.xlsx" or a .csv file
+samples = so.example_samples()          # your own: "my_sample_information.xlsx" or a .csv file
 data = so.add_sample_info(combined, samples, on="sample_id")
 ```
 

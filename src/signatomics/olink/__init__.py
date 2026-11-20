@@ -13,7 +13,7 @@ one that acts (returns a new table). Tables found while looking are inside the l
 4. Bridge plates   ``bridge_check``     look: the plate difference on the bridging samples, and the
                                         shift per protein and plate (``.factors``)
                    ``bridge_plates``    act: put every plate on the scale of the reference plate
-5. Analysis table  ``to_wide``        one row per sample, one column per protein, sample metadata
+5. Analysis table  ``to_wide``        one row per sample, one column per protein, sample information
                                         first: the input of ``signatomics.stats``
 
 Charts (Plotly): step 3 ``plot_below_lod``, ``plot_npx_strip``, ``plot_group_by_plate``,
@@ -21,7 +21,7 @@ Charts (Plotly): step 3 ``plot_below_lod``, ``plot_npx_strip``, ``plot_group_by_
 ``plot_bridge_pca``.
 
 To try it all without a file of your own: ``example_file()`` (a synthetic NPX file),
-``example_data()`` (the same data as a table) and ``example_samples()`` (its sample metadata).
+``example_data()`` (the same data as a table) and ``example_samples()`` (its sample information).
 
 What the look functions return: ``QCReport`` and ``BridgeCheck``.
 """

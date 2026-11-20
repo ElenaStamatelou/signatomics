@@ -19,13 +19,21 @@ from plotly.subplots import make_subplots
 from .qc import (_below_lod_by_group, _control_masks, _protein_col, _sample_qc_table, _value_col,
                  qc_report)
 
-# Colour-blind-checked categorical palette (fixed order). In scatter/strip charts only the first
-# three are used together: those three stay distinguishable for every pair.
-SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7", "#e34948"]
-CRITICAL = "#d03b3b"
-INK, INK_2, MUTED = "#0b0b0b", "#52514e", "#898781"
-GRID, AXIS, SURFACE = "#e8e7e1", "#c3c2b7", "#ffffff"
+# The signatomics style (Elena chose it on 19 Nov 2026): the website's colours and font.
+# Categorical palette in a fixed order (never cycled), colour-blind-checked; in scatter and strip
+# charts only the first three are used together, and those stay distinguishable for every pair.
+SERIES = ["#2b4a9b", "#b4610d", "#1b8a6b", "#b0344f", "#7a5aa6", "#5b8fd9", "#d18a2f", "#6b6b73"]
+UP, DOWN = "#2b4a9b", "#b0344f"          # higher / lower (a finding); also the main and the alert colour
+FAINT = "#c9c9d1"                         # everything that is not a finding
+CRITICAL = "#b0344f"
+INK, INK_2, MUTED = "#1d1d1f", "#6b6b73", "#9a9aa3"
+GRID, AXIS, SURFACE = "#ececf1", "#b9bbc2", "#ffffff"
 FONT = "'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif"   # the website's font first
+
+
+def _rgba(hex_colour: str, alpha: float) -> str:
+    h = hex_colour.lstrip("#")
+    return f"rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{alpha})"
 
 
 def _style(fig: go.Figure, title: str, subtitle=None, legend_title: str | None = None) -> go.Figure:
@@ -33,7 +41,8 @@ def _style(fig: go.Figure, title: str, subtitle=None, legend_title: str | None =
 
     title: what is shown, in plain words (Olink's terms: protein, bridge samples, LOD).
     subtitle: how to read it; a list of short parts, joined with " · ".
-    The legend sits above the plot, under the subtitle, in every chart.
+    The legend sits above the plot, under the subtitle, in every chart. Light gridlines, no frame:
+    only a baseline under the plot. The website removes the title and keeps the rest.
     """
     if isinstance(subtitle, (list, tuple)):
         subtitle = " · ".join(s for s in subtitle if s)
@@ -45,14 +54,16 @@ def _style(fig: go.Figure, title: str, subtitle=None, legend_title: str | None =
                    yanchor="top", font=dict(size=17, color=INK)),
         font=dict(family=FONT, size=13, color=INK_2),
         plot_bgcolor=SURFACE, paper_bgcolor=SURFACE,
-        hoverlabel=dict(bgcolor="white", font=dict(family=FONT, color=INK)),
+        hoverlabel=dict(bgcolor="white", bordercolor=FAINT, font=dict(family=FONT, color=INK)),
         legend=dict(orientation="h", yref="container", y=1 - 72 / height, yanchor="top",
-                    xanchor="left", x=0, font=dict(color=INK_2),
-                    title=dict(text=f"{legend_title}: " if legend_title else "", font=dict(color=INK_2))),
+                    xanchor="left", x=0, font=dict(size=12, color=INK_2),
+                    title=dict(text=f"{legend_title}: " if legend_title else "", font=dict(size=12, color=INK))),
         margin=dict(t=140),
     )
-    fig.update_xaxes(gridcolor=GRID, linecolor=AXIS, zeroline=False, tickfont=dict(size=12, color=INK_2))
-    fig.update_yaxes(gridcolor=GRID, linecolor=AXIS, zeroline=False, tickfont=dict(size=12, color=INK_2))
+    axis = dict(gridcolor=GRID, zeroline=False, ticks="outside", ticklen=4, tickcolor=GRID,
+                tickfont=dict(size=12, color=INK_2), title_font=dict(size=13, color=INK), automargin=True)
+    fig.update_xaxes(showline=True, linecolor=AXIS, **axis)
+    fig.update_yaxes(showline=False, **axis)
     return fig
 
 
@@ -100,24 +111,32 @@ def plot_below_lod(npx: pd.DataFrame, *, group: str | None = None, samples=None,
     fig = go.Figure()
     if max_below_lod is None:
         fig.add_bar(x=p["pct"], y=p[label].astype(str), orientation="h", name="proteins",
-                    showlegend=False, marker=dict(color=SERIES[0], line=dict(color=SURFACE, width=1)),
+                    showlegend=False, marker=dict(color=UP, line=dict(width=0)),
+                    text=[f"{v:.0f}%" for v in p["pct"]], textposition="outside", cliponaxis=False,
+                    textfont=dict(size=11, color=INK_2),
                     hovertemplate="<b>%{y}</b><br>%{x:.1f}% below LOD<extra></extra>")
     else:
         removed = p["pct"] > max_below_lod * 100
-        for flag, name, colour in [(False, f"kept (≤ {max_below_lod:.0%} below LOD)", SERIES[0]),
-                                   (True, f"removed by apply_qc (> {max_below_lod:.0%})", CRITICAL)]:
+        for flag, name, colour in [(False, f"kept (≤ {max_below_lod:.0%} below LOD)", FAINT),
+                                   (True, f"removed by apply_qc (> {max_below_lod:.0%})", DOWN)]:
             sub = p[removed == flag]
             fig.add_bar(x=sub["pct"], y=sub[label].astype(str), orientation="h", name=name,
-                        marker=dict(color=colour, line=dict(color=SURFACE, width=1)),
+                        marker=dict(color=colour, line=dict(width=0)),
+                        text=[f"{v:.0f}%" for v in sub["pct"]], textposition="outside", cliponaxis=False,
+                        textfont=dict(size=11, color=INK_2),
                         hovertemplate="<b>%{y}</b><br>%{x:.1f}% below LOD<extra></extra>")
-        fig.add_vline(x=max_below_lod * 100, line=dict(dash="dash", color=INK_2, width=1.5))
+        fig.add_vline(x=max_below_lod * 100, line=dict(dash="dot", color=INK_2, width=1),
+                      annotation_text=f"apply_qc limit: {max_below_lod:.0%}", annotation_position="top",
+                      annotation_font=dict(size=11, color=INK_2))
     subtitle = [f"{len(p)} proteins shown",
                 f"the other {never} are never below the LOD" if only_with_below and never else ""]
     fig.update_layout(barmode="overlay", height=max(340, 22 * len(p) + 190), width=780,
-                      margin=dict(l=120, r=30, b=60), bargap=0.25,
+                      margin=dict(l=120, r=40, b=60), bargap=0.45,
                       yaxis=dict(categoryorder="array", categoryarray=p[label].astype(str).tolist()))
-    fig.update_xaxes(title="measurements below the LOD (%)", range=[0, 102])
-    return _style(fig, "Measurements below the detection limit (LOD) per protein", subtitle)
+    fig.update_xaxes(title="measurements below the LOD (%)", range=[0, 108])
+    fig = _style(fig, "Measurements below the detection limit (LOD) per protein", subtitle)
+    fig.update_yaxes(showgrid=False, ticks="", tickfont=dict(size=12, color=INK))
+    return fig
 
 
 def _plot_below_lod_by_group(npx: pd.DataFrame, group: str, only_with_below: bool) -> go.Figure:
@@ -130,15 +149,17 @@ def _plot_below_lod_by_group(npx: pd.DataFrame, group: str, only_with_below: boo
     fig = go.Figure()
     for g in sorted(groups, key=str):
         fig.add_bar(x=t[g] * 100, y=t.index.astype(str), orientation="h", name=str(g),
-                    marker=dict(color=colors[g], line=dict(color=SURFACE, width=1)),
+                    marker=dict(color=colors[g], line=dict(width=0)),
                     customdata=t["difference"] * 100,
                     hovertemplate=f"<b>%{{y}}</b><br>{g}: %{{x:.0f}}% below LOD"
                                   "<br>difference between groups: %{customdata:.0f} points<extra></extra>")
     fig.update_layout(barmode="group", height=max(380, 30 * len(t) + 190), width=800,
-                      margin=dict(l=120, r=30, b=60), bargap=0.25, bargroupgap=0.05)
+                      margin=dict(l=120, r=30, b=60), bargap=0.35, bargroupgap=0.08)
     fig.update_xaxes(title="measurements below the LOD (%)", range=[0, 102])
-    return _style(fig, f"Measurements below the detection limit (LOD) per protein and {group}",
-                  ["largest difference between groups at the top"], legend_title=group)
+    fig = _style(fig, f"Measurements below the detection limit (LOD) per protein and {group}",
+                 ["largest difference between groups at the top"], legend_title=group)
+    fig.update_yaxes(showgrid=False, ticks="", tickfont=dict(size=12, color=INK))
+    return fig
 
 
 # ------------------------------------------------------------------------------------------
@@ -146,9 +167,9 @@ def _plot_below_lod_by_group(npx: pd.DataFrame, group: str, only_with_below: boo
 # ------------------------------------------------------------------------------------------
 
 def plot_npx_strip(npx: pd.DataFrame, *, group: str | None = None, samples=None, on=None,
-                   proteins=None, per_row: int = 48, order: str = "name", show_ids: bool = False,
-                   max_proteins: int = 96) -> go.Figure:
-    """Every measurement as a dot, per protein, groups side by side; the LOD as a red dot.
+                   proteins=None, per_row: int = 48, order: str = "median", show_ids: bool = False,
+                   max_proteins: int = 96, max_below_lod: float | None = 0.75) -> go.Figure:
+    """Every measurement as a dot, per protein, groups side by side; the LOD as a short crimson line.
 
     The dots of a protein lie on one vertical line (half transparent, so dense parts look
     darker), which keeps the chart narrow for many proteins. Values below the detection limit
@@ -159,10 +180,14 @@ def plot_npx_strip(npx: pd.DataFrame, *, group: str | None = None, samples=None,
     group : sample-information column for colours (at most 3 groups), e.g. ``"diabetes"``.
     proteins : list of proteins (Protein names) to show. Default: all, or for panels with more
         than ``max_proteins`` the 48 with the most values below the LOD (the title says so).
-    order : ``"name"`` (alphabetical) or ``"below_lod"`` (most below LOD first).
+    order : ``"median"`` (default: highest median NPX first), ``"name"`` (alphabetical) or
+        ``"below_lod"`` (most below LOD first).
     show_ids : include sample IDs in the hover text.
     max_proteins : above this many proteins, show a selection unless ``proteins`` is given.
-    samples, on : your sample metadata and its ID column, when ``group`` is not yet a column of
+    max_below_lod : proteins below the LOD in more than this share of the measurements get a light
+        crimson band and a crimson name (default 0.75, as in ``qc_report``); ``None`` turns it off.
+        The share of every protein is in the hover text of its LOD line.
+    samples, on : your sample information and its ID column, when ``group`` is not yet a column of
         ``npx`` (only looked up, as in ``qc_report``).
     """
     from .qc import _with_groups
@@ -184,11 +209,16 @@ def plot_npx_strip(npx: pd.DataFrame, *, group: str | None = None, samples=None,
                 + "; choose others with proteins=[...]")
     if order == "below_lod" and has_lod:
         names = df.groupby(label)["_below"].mean().sort_values(ascending=False).index.tolist()
+    elif order == "median":
+        names = df.groupby(label)[value].median().sort_values(ascending=False).index.astype(str).tolist()
     else:
         names = sorted(df[label].dropna().unique(), key=str)
     if not names:
         raise ValueError("No proteins to plot.")
 
+    share_below = df.groupby(label)["_below"].mean() if has_lod else pd.Series(dtype=float)
+    flagged = (set(share_below[share_below > max_below_lod].index.astype(str))
+               if has_lod and max_below_lod is not None else set())
     groups = [None] if group is None else sorted(df[group].dropna().unique(), key=str)
     colors = {None: SERIES[0]} if group is None else _group_colors(df[group])
     width = 0.8 / len(groups)
@@ -221,26 +251,35 @@ def plot_npx_strip(npx: pd.DataFrame, *, group: str | None = None, samples=None,
                 fig.add_scatter(
                     x=xs, y=part[value], mode="markers", name=name, legendgroup=name,
                     showlegend=(r == 1), customdata=custom, hovertemplate=hover,
-                    marker=dict(size=6, color=colors[g] if not below else "rgba(0,0,0,0)",
-                                line=dict(color=colors[g], width=1.1), opacity=0.45),
+                    marker=dict(size=5, color=colors[g] if not below else "rgba(0,0,0,0)",
+                                line=dict(color=colors[g], width=1), opacity=0.4),
                     row=r, col=1)
         if has_lod:
+            for p in chunk:
+                if str(p) in flagged:
+                    fig.add_vrect(x0=pos[p] - 0.45, x1=pos[p] + 0.45, fillcolor=_rgba(CRITICAL, 0.08),
+                                  line_width=0, layer="below", row=r, col=1)
             lod = sub.groupby(label)["LOD"].agg(["median", "min", "max"]).reindex(chunk)
+            pct = (share_below.reindex(chunk) * 100).to_numpy()
             fig.add_scatter(
                 x=[pos[p] for p in chunk], y=lod["median"], mode="markers",
                 name="detection limit (LOD)", legendgroup="lod", showlegend=(r == 1),
-                marker=dict(symbol="circle", size=8, color=CRITICAL,
-                            line=dict(color="white", width=1)),
-                customdata=np.column_stack([chunk, lod["min"], lod["max"]]),
+                marker=dict(symbol="line-ew", size=6 + 4 * len(groups), color=CRITICAL,
+                            line=dict(color=CRITICAL, width=2.5)),
+                customdata=np.column_stack([chunk, lod["min"], lod["max"], pct]),
                 hovertemplate="<b>%{customdata[0]}</b><br>LOD %{y:.2f}"
-                              "<br>(per plate %{customdata[1]:.2f} – %{customdata[2]:.2f})<extra></extra>",
+                              "<br>(per plate %{customdata[1]:.2f} – %{customdata[2]:.2f})"
+                              "<br>%{customdata[3]:.0f}% of the values below the LOD<extra></extra>",
                 row=r, col=1)
-        fig.update_xaxes(tickvals=list(range(len(chunk))), ticktext=chunk, tickangle=-60,
+        ticks = [f"<span style='color:{CRITICAL}'>{p}</span>" if str(p) in flagged else str(p) for p in chunk]
+        fig.update_xaxes(tickvals=list(range(len(chunk))), ticktext=ticks, tickangle=-60,
                          range=[-0.6, len(chunk) - 0.4], row=r, col=1, showgrid=False)
         fig.update_yaxes(title=value, row=r, col=1)
 
-    subtitle = (["red dot = detection limit (LOD)", "hollow dots = below the LOD"] if has_lod
+    subtitle = (["crimson line = detection limit (LOD)", "hollow dots = below the LOD"] if has_lod
                 else ["no LOD in the data"]) + ([note] if note else [])
+    if flagged:
+        subtitle.append(f"shaded = below the LOD in more than {max_below_lod:.0%} of the values")
     step = 14 + 8 * len(groups)                                    # pixels per protein
     fig.update_layout(height=380 * len(rows) + 90, width=max(700, step * min(per_row, len(names)) + 160),
                       margin=dict(l=70, r=30, t=120, b=90))
@@ -258,7 +297,7 @@ def plot_group_by_plate(npx: pd.DataFrame, group: str, *, samples=None, on=None)
     A group that is missing from a plate (or strongly over-represented) means plate
     differences can look like group differences.
 
-    samples, on : your sample metadata and its ID column, when ``group`` is not yet a column of
+    samples, on : your sample information and its ID column, when ``group`` is not yet a column of
         ``npx`` (only looked up, as in ``qc_report``).
     """
     table = qc_report(npx, group=group, samples=samples, on=on, verbose=False).group_by_plate
@@ -280,7 +319,7 @@ def plot_group_by_plate(npx: pd.DataFrame, group: str, *, samples=None, on=None)
 
 
 # ------------------------------------------------------------------------------------------
-# 4. Per-sample check: median vs spread (Olink's standard sample QC plot)
+# 4. Per-sample check: median vs spread
 # ------------------------------------------------------------------------------------------
 
 def plot_sample_qc(npx: pd.DataFrame, *, sd: float = 3.0, show_ids: bool = False) -> go.Figure:
@@ -317,25 +356,32 @@ def plot_sample_qc(npx: pd.DataFrame, *, sd: float = 3.0, show_ids: bool = False
                 hovertemplate=("median %{x:.2f}<br>IQR %{y:.2f}"
                                + ("<br>sample: %{customdata}" if show_ids else "") + "<extra></extra>"),
                 row=1, col=c)
+        first = tp.iloc[0]
+        # the normal zone: within sd standard deviations of the others, in median and in spread
+        fig.add_shape(type="rect", x0=first["median_low"], x1=first["median_high"],
+                      y0=first["iqr_low"], y1=first["iqr_high"], layer="below",
+                      fillcolor=_rgba(UP, 0.06), line=dict(color=_rgba(UP, 0.25), width=1), row=1, col=c)
+        fig.add_annotation(x=first["median_low"], y=first["iqr_high"], text=f"within {sd:g} SD",
+                           xanchor="left", yanchor="top", showarrow=False, xshift=4, yshift=-2,
+                           font=dict(size=11, color=INK_2), row=1, col=c)
         out = tp[tp["outlier"]]
         if len(out):
             fig.add_scatter(x=out["median"], y=out["iqr"], mode="markers",
                             name=f"outlier (> {sd:g} SD)", legendgroup="outlier", showlegend=(c == 1),
                             marker=dict(size=16, color="rgba(0,0,0,0)", line=dict(color=CRITICAL, width=2)),
                             hoverinfo="skip", row=1, col=c)
-        first = tp.iloc[0]
-        for col, axis in (("median", "x"), ("iqr", "y")):
-            for edge in ("low", "high"):
-                v = first[f"{col}_{edge}"]
-                kw = dict(line=dict(dash="dash", color=MUTED, width=1), row=1, col=c)
-                fig.add_vline(x=v, **kw) if axis == "x" else fig.add_hline(y=v, **kw)
+            for _, o in out.iterrows():
+                fig.add_annotation(x=o["median"], y=o["iqr"], text=str(o["SampleID"]) if show_ids else "outlier",
+                                   showarrow=True, arrowhead=0, arrowwidth=0.8, arrowcolor=CRITICAL,
+                                   ax=34, ay=-22, font=dict(size=12, color=CRITICAL), row=1, col=c)
         fig.update_xaxes(title="median NPX over all proteins", row=1, col=c)
         fig.update_yaxes(title="spread (IQR) of NPX over all proteins" if c == 1 else None, row=1, col=c)
     n_out = int(t["outlier"].sum())
     fig.update_layout(height=600, width=max(680, 480 * len(panels)), margin=dict(l=70, r=30, b=60))
     return _style(fig, "Median and spread of NPX per sample",
                   [str(panels[0]) if (not several and panels[0] is not None) else "",
-                   f"{n_out} outlier{'s' if n_out != 1 else ''} beyond {sd:g} SD (dashed lines)"],
+                   f"{n_out} outlier{'s' if n_out != 1 else ''} beyond {sd:g} SD",
+                   f"shaded = within {sd:g} SD of the others"],
                   legend_title="plate")
 
 
@@ -383,7 +429,7 @@ def plot_bridge_shift(npx: pd.DataFrame, *, batch: str = "PlateID", reference=No
     rng = np.random.default_rng(0)
 
     fig = go.Figure()
-    fig.add_vline(x=0, line=dict(color=INK_2, width=1.5))
+    fig.add_vline(x=0, line=dict(color=AXIS, width=1.5))
     for p in plates:
         dp = d[d["plate"] == p]
         y = dp[label].astype(str).map(pos) + offsets[p] + rng.uniform(-0.12, 0.12, len(dp))
@@ -392,7 +438,7 @@ def plot_bridge_shift(npx: pd.DataFrame, *, batch: str = "PlateID", reference=No
         fig.add_scatter(
             x=dp["difference"], y=y, mode="markers", name="one bridge sample",
             legendgroup="dots", showlegend=(p == plates[0]),
-            marker=dict(size=4, color=MUTED, opacity=0.45), customdata=custom,
+            marker=dict(size=4, color=FAINT, opacity=0.8), customdata=custom,
             hovertemplate="<b>%{customdata[0]}</b><br>difference %{x:+.2f} NPX"
                           + ("<br>sample: %{customdata[1]}" if show_ids else "") + "<extra></extra>")
     for p in plates:
@@ -537,7 +583,7 @@ def plot_bridge_scatter(npx: pd.DataFrame, proteins, *, batch: str = "PlateID", 
         lo, hi = float(np.nanmin(values)) - 0.3, float(np.nanmax(values)) + 0.3
         fig.add_scatter(x=[lo, hi], y=[lo, hi], mode="lines", name="same value (y = x)",
                         legendgroup="id", showlegend=(k == 0),
-                        line=dict(color=INK_2, width=1, dash="dash"), hoverinfo="skip", row=r, col=c)
+                        line=dict(color=AXIS, width=1, dash="dash"), hoverinfo="skip", row=r, col=c)
         for p in plates:
             pp = dp[dp["plate"] == p]
             colour, symbol = style[p]
@@ -608,7 +654,7 @@ def plot_bridge_bland_altman(npx: pd.DataFrame, proteins=None, *, batch: str = "
     for k, (name, dp) in enumerate(panels):
         r, c = k // ncol + 1, k % ncol + 1
         dp = d.loc[dp.index].dropna(subset=["difference"])
-        fig.add_hline(y=0, line=dict(color=INK_2, width=1, dash="dash"), row=r, col=c)
+        fig.add_hline(y=0, line=dict(color=AXIS, width=1), row=r, col=c)
         for p in plates:
             pp = dp[dp["plate"] == p]
             if pp.empty:

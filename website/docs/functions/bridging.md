@@ -18,11 +18,14 @@ NPX data can be bridged. Skip this step when all samples are on one plate.
 
 --8<-- "bridging.html"
 
-Like the quality step, bridging has two halves: **look** ([`bridge_check`](#bridge_check) and the
-[charts](#charts-for-this-step)), then **act** ([`bridge_plates`](#bridge_plates)).
+| Step | Function | What it does | Your data |
+|---|---|---|---|
+| 1. Check | [`bridge_check`](#bridge_check) | measures the shift between plates, per protein | unchanged |
+| 2. See | [charts](#charts-for-this-step) | show the shift and the bridge samples as charts | unchanged |
+| 3. Bridge | [`bridge_plates`](#bridge_plates) | adjusts every protein on the other plates by its shift | returns a bridged copy |
+| 4. Check again | [`bridge_check`](#bridge_check) | confirms the shift is gone | unchanged |
 
-**Recommended order:** `apply_qc` → `bridge_check` → `bridge_plates` → `bridge_check` again,
-plus `plot_bridge_pca`.
+Run [`apply_qc`](quality.md#apply_qc) first, so that failed samples are not used as bridges.
 
 ## Shared arguments
 
@@ -33,7 +36,7 @@ All bridging functions take these arguments:
 | `batch` | str | `"PlateID"` | the column that tells the plates apart. Use e.g. `"Project"` to bridge whole projects whose plate names may overlap |
 | `reference` | plate name | `None` | the plate that stays as it is; default the plate with the most samples |
 | `bridges` | list of IDs | `None` | the samples to use as bridges; default every sample on the reference *and* the other plate |
-| `exclude_warnings` | bool | `True` | use only bridge samples with QC status PASS (as Olink does) |
+| `exclude_warnings` | bool | `True` | use only bridge samples with QC status PASS |
 | `exclude_below_lod` | bool | `False` | use only pairs where both values are above LOD |
 
 Bridge samples are matched by tidy ID, so `"B 01"` on one plate matches `"B_01"` on the
@@ -58,9 +61,9 @@ bridge_check(npx, *, batch="PlateID", reference=None, group=None, samples=None, 
 | Argument | Type | Default | Meaning |
 |---|---|---|---|
 | `npx` | DataFrame | — | all plates in one table (`pd.concat` separate files) |
-| `group` | str | `None` | a column of your sample metadata: checks whether the bridge samples cover every group, and whether the shift is the same in each group |
-| `samples`, `on` | | `None` | your sample metadata and its ID column, when `group` is a column there: only looked up, as in [`qc_report`](quality.md#qc_report) |
-| `min_bridges` | int | `8` | fewer bridge samples than this gives a warning; proteins with fewer usable pairs are flagged in `.factors`. Olink recommends 8 to 16 bridge samples for Target 96, and more for Explore and Reveal |
+| `group` | str | `None` | a column of your sample information: checks whether the bridge samples cover every group, and whether the shift is the same in each group |
+| `samples`, `on` | | `None` | your sample information and its ID column, when `group` is a column there: only looked up, as in [`qc_report`](quality.md#qc_report) |
+| `min_bridges` | int | `8` | fewer bridge samples than this gives a warning; proteins with fewer usable pairs are flagged in `.factors`. |
 | `tolerance` | float | `0.1` | a protein whose shift is larger than this (NPX) counts as "still shifted" |
 | `show_ids` | bool | `True` | list sample IDs |
 | `verbose` | bool | `True` | print the report |

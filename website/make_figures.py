@@ -27,9 +27,9 @@ import pandas as pd
 
 import signatomics.olink as so
 from signatomics.stats import compare_groups, correlate, plot_volcano, plot_volcano_pair
-from signatomics.signature import (find_signature, learning_curve, plot_contributions, plot_curve,
-                                   plot_selection_frequency, plot_signature_performance,
-                                   protein_contributions, selection_curve)
+from signatomics.signature import (explain_signature, find_signature, learning_curve, plot_contributions,
+                                   plot_curve, plot_selection_frequency, plot_shap,
+                                   plot_signature_performance, protein_contributions, selection_curve)
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "PAD000040"
@@ -113,11 +113,13 @@ def main():
     both_clean = so.apply_qc(both, verbose=False)
     save("example_sample_qc", so.plot_sample_qc(plate1))
     save("example_npx_strip", so.plot_npx_strip(plate1))
-    # Start: one plate, P07 removed, to a first volcano plot
+    # Start: one plate, outliers kept (only looked at), to a volcano plot and a signature with SHAP
     s1 = so.example_samples(1)
-    start_table = so.to_wide(so.add_sample_info(so.apply_qc(plate1, drop_samples=["P07"], verbose=False), s1,
+    start_table = so.to_wide(so.add_sample_info(so.apply_qc(plate1, verbose=False), s1,
                                                 on="sample_id", verbose=False), verbose=False)
     save("start_volcano", plot_volcano(compare_groups(start_table, "group", reference="control", verbose=False)))
+    start_sig = find_signature(start_table, "group", positive="case", verbose=False)
+    save("start_shap", plot_shap(explain_signature(start_sig, verbose=False)))
     save("example_npx_strip_groups", so.plot_npx_strip(plate1, group="group", samples=so.example_samples(),
                                                        on="sample_id"))
     save("example_bridge_bland_altman", so.plot_bridge_bland_altman(both_clean))
@@ -193,6 +195,8 @@ def signature_figures(table, outcome, positive, *, prefix, covariates=None, chec
     result = find_signature(table, outcome, positive=positive, covariates=covariates, verbose=False)
     save(f"{prefix}signature_performance", plot_signature_performance(result))
     save(f"{prefix}selection_frequency", plot_selection_frequency(result))
+    if result.signature:
+        save(f"{prefix}shap", plot_shap(explain_signature(result, verbose=False)))
     if checks and result.signature:
         save(f"{prefix}contributions", plot_contributions(protein_contributions(result, verbose=False)))
         save(f"{prefix}learning_curve", plot_curve(learning_curve(result, verbose=False)))
@@ -213,7 +217,7 @@ def write_downloads():
     for plate in (1, 2):
         shutil.copyfile(so.example_file(plate), DOWNLOADS / f"signatomics_example_plate{plate}.csv")
     so.example_samples().to_excel(DOWNLOADS / "signatomics_example_samples.xlsx", index=False,
-                                  sheet_name="sample metadata")
+                                  sheet_name="sample information")
     table = example_table(EXAMPLE_DROPS)
     table.round(4).to_excel(DOWNLOADS / "signatomics_example_analysis_table.xlsx", index=False,
                             sheet_name="analysis table")

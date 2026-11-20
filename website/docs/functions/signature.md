@@ -1,22 +1,22 @@
 ---
 title: "Biomarker signatures from Olink data in Python: find_signature"
-description: "signatomics.signature: find_signature (nested cross-validation for a binary, multiclass or continuous outcome), protein_contributions, learning_curve, selection_curve and their charts."
+description: "signatomics.signature: find_signature (nested cross-validation for a binary, multiclass or continuous outcome), SHAP values with explain_signature, protein_contributions, learning_curve, selection_curve and their charts."
 ---
 
 # Signature
 
 Find a small set of proteins that predicts an outcome, with an honest estimate of how well it
-predicts people the model has not seen. Then check it.
+predicts people the model has not seen. Then explain it with SHAP values, and check it.
 { .lede }
 
 ```python
-from signatomics.signature import (find_signature, protein_contributions, learning_curve,
-                                   selection_curve, plot_signature_performance,
-                                   plot_selection_frequency, plot_contributions, plot_curve)
+from signatomics.signature import (find_signature, explain_signature, protein_contributions,
+                                   learning_curve, selection_curve, plot_signature_performance,
+                                   plot_selection_frequency, plot_shap, plot_contributions, plot_curve)
 ```
 
 Every function takes the table from [`to_wide`](analysis-table.md#to_wide) (or any table with
-`proteins=[...]` given). The checks take the result of `find_signature` and rerun its folds.
+`proteins=[...]` given). `explain_signature` and the checks take the result of `find_signature` and rerun its folds.
 
 ## `find_signature`
 
@@ -104,12 +104,52 @@ In every fold the proteins are ranked on the training part and the top k kept. `
 `proteins`, `mean`, `ci_low`, `ci_high`. Shows how many proteins are enough; the intervals
 overlap, so read the shape of the curve.
 
+## `explain_signature`
+
+SHAP values: how much each protein moved each person's prediction.
+
+```python
+explain_signature(result, *, model="regression", target=None, verbose=True) -> ShapResult
+```
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `result` | — | the result of `find_signature` |
+| `model` | `"regression"` | `"regression"` or `"random_forest"`; one of the models `find_signature` ran |
+| `target` | `None` | multiclass only: the class to explain (default the last class) |
+| `verbose` | `True` | print the report |
+
+The folds of `find_signature` are rerun. In every fold the model is fitted on the training people
+and explained on the people left out, so every value describes a prediction for a person the model
+had not seen. Each person is left out once per repeat; the values are the mean over the repeats. A
+protein that a fold did not choose counts as 0 in that fold.
+
+- **regression:** exact SHAP values of the linear model (coefficient × standardised value), on the
+  log-odds scale (binary, multiclass) or in the outcome's unit (a number);
+- **random forest:** TreeSHAP (path-dependent), on the probability scale (binary, multiclass) or
+  in the outcome's unit. It takes longer: about 20 seconds on the example (regression: 5).
+
+The values of one person add up to their prediction minus the average prediction (`.base_value`).
+
+**Output.** A `ShapResult`:
+
+| Attribute | What it holds |
+|---|---|
+| `.values` | one row per person, one column per protein (then covariates): the SHAP value |
+| `.data` | the same shape: the person's NPX value (or covariate value) |
+| `.importance` | one row per protein or covariate: `mean_abs_shap`, `chosen` (share of folds), `kind`, `in_signature`; sorted by `mean_abs_shap` |
+| `.base_value` | the average prediction, on the same scale |
+| `.scale` | the scale of the values, e.g. `"log-odds of case"` |
+
+**Errors.** `ValueError` for a model that `find_signature` did not run, or a `target` that is not a class.
+
 ## Charts
 
 | Chart | Draws |
 |---|---|
-| `plot_signature_performance(result)` | binary: the ROC curve of each model, one line per repeat; continuous: predicted against observed |
-| `plot_selection_frequency(result, *, top=20)` | how often each protein was chosen, signature proteins coloured |
+| `plot_signature_performance(result)` | binary: the ROC curve of each model (line: mean over the repeats; band: their range); continuous: predicted against observed |
+| `plot_selection_frequency(result, *, top=15)` | how often each protein was chosen, signature proteins coloured |
+| `plot_shap(shap, *, max_display=12, only_signature=True)` | the result of `explain_signature`: one row per protein, one dot per person (beeswarm); colour = protein level. `only_signature=False` adds every protein chosen in at least one fold |
 | `plot_contributions(check)` | the result of `protein_contributions`: each protein alone and the panel without it |
 | `plot_curve(check)` | the result of `learning_curve` or `selection_curve`, with its 95% interval |
 
@@ -118,10 +158,16 @@ overlap, so read the shape of the curve.
 <figcaption markdown>`plot_signature_performance(result)` on the synthetic data. See [Find a signature](../learn/find-signature.md) for how to read it.</figcaption>
 </figure>
 
+<figure class="sg-chart" markdown>
+<div class="sg-plot" data-src="../../assets/figures/example_shap.json"><img src="../../assets/figures/example_shap.svg" alt="SHAP beeswarm: one row per signature protein, one dot per person" loading="lazy"></div>
+<figcaption markdown>`plot_shap(explain_signature(result))` on the synthetic data. See [Find a signature](../learn/find-signature.md#4-explain-the-signature-shap) for how to read it.</figcaption>
+</figure>
+
 **Example**
 
 ```python
 result = find_signature(table, "group", positive="case")
+plot_shap(explain_signature(result))
 check = protein_contributions(result)
 plot_contributions(check)
 ```

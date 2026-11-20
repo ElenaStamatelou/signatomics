@@ -1,8 +1,8 @@
-"""The analysis table: one row per sample, one column per protein, your sample metadata in front.
+"""The analysis table: one row per sample, one column per protein, your sample information in front.
 
 This is the hand-off between preprocessing and analysis: ``signatomics.stats`` (and later the
 signature search) work on this table. Run it last, after quality control, bridging and adding
-your sample metadata.
+your sample information.
 
 What ``to_wide`` does, and reports:
 
@@ -11,10 +11,10 @@ What ``to_wide`` does, and reports:
   **average** of its NPX values, so every sample counts once;
 - each protein becomes one column, named after the protein; a protein name used by more than one
   OlinkID (e.g. the same protein on several Explore panels) gets the OlinkID added;
-- the columns of your sample metadata (everything ``add_sample_info`` added) come first.
+- the columns of your sample information (everything ``add_sample_info`` added) come first.
 
 The protein columns are listed in ``table.attrs["proteins"]``, so the analysis functions know which
-columns hold NPX values and which hold sample metadata.
+columns hold NPX values and which hold sample information.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from .qc import _control_masks, _protein_col
 from .reader import COLUMN_VARIANTS, NUMERIC, _tidy_sample_ids
 from .._report import format_report
 
-# Columns that describe a measurement or a protein, never a sample's metadata
+# Columns that describe a measurement or a protein, never a sample's information
 OLINK_COLUMNS = set(COLUMN_VARIANTS) | set(NUMERIC) | {
     "sample", "NPX_unbridged", "LOD_unbridged", "Bridge_adjustment", "PlateLOD", "Unit",
     "Sample_Type", "ExploreVersion", "Block", "Count", "ExtNPX", "SampleQC", "AssayQC",
@@ -45,7 +45,7 @@ def _assay_names(df: pd.DataFrame, protein: str) -> pd.Series:
 
 
 def _sample_columns(df: pd.DataFrame) -> list[str]:
-    """Your sample metadata: columns that are not Olink's and hold one value per sample."""
+    """Your sample information: columns that are not Olink's and hold one value per sample."""
     candidates = [c for c in df.columns if c not in OLINK_COLUMNS and not c.startswith("_")]
     if not candidates:
         return []
@@ -59,7 +59,7 @@ def to_wide(npx: pd.DataFrame, *, values: str = "NPX", verbose: bool = True) -> 
     Parameters
     ----------
     npx : the preprocessed long table (from ``read_npx`` and the steps after
-        it). Sample metadata added with ``add_sample_info`` is carried over.
+        it). Sample information added with ``add_sample_info`` is carried over.
     values : what goes in the protein columns:
         ``"NPX"`` (default) the NPX value, averaged when a sample was measured more than once;
         ``"below_lod"`` True where that NPX value is below the detection limit (LOD averaged the
@@ -68,7 +68,7 @@ def to_wide(npx: pd.DataFrame, *, values: str = "NPX", verbose: bool = True) -> 
     verbose : print the report.
 
     Returns a table with one row per sample (index ``sample``: the tidy sample ID), your sample
-    metadata first, then one column per protein. ``table.attrs["proteins"]`` lists the protein
+    information first, then one column per protein. ``table.attrs["proteins"]`` lists the protein
     columns; ``table.attrs["wide_report"]`` holds the report.
     """
     if values not in ("NPX", "below_lod"):
@@ -98,7 +98,7 @@ def to_wide(npx: pd.DataFrame, *, values: str = "NPX", verbose: bool = True) -> 
     several = counts[counts > 1].index.get_level_values("_sample").unique()
     if len(several):
         report.append(f"averaged: {len(several)} samples measured more than once (bridge samples "
-                      f"or repeats): the mean of their NPX values")
+                      f"or repeats)")
 
     cells = df.groupby(["_sample", "_assay"])[["NPX"] + (["LOD"] if values == "below_lod" else [])].mean()
     if values == "NPX":
@@ -114,8 +114,8 @@ def to_wide(npx: pd.DataFrame, *, values: str = "NPX", verbose: bool = True) -> 
         meta = df.groupby("_sample")[meta_cols].first()
         clash = [c for c in meta_cols if c in wide.columns]
         if clash:
-            raise ValueError(f"Sample metadata columns with the name of a protein: {', '.join(clash)}. "
-                             f"Rename them in your sample metadata.")
+            raise ValueError(f"Sample information columns with the name of a protein: {', '.join(clash)}. "
+                             f"Rename them in your sample information.")
         table = meta.join(wide, how="right")
     else:
         table = wide
@@ -124,8 +124,8 @@ def to_wide(npx: pd.DataFrame, *, values: str = "NPX", verbose: bool = True) -> 
 
     missing = int(wide.isna().sum().sum())
     report.append(f"result: {len(table)} samples x {wide.shape[1]} proteins"
-                  + (f", plus {len(meta_cols)} columns of sample metadata ({', '.join(meta_cols)})"
-                     if meta_cols else ", no sample metadata"))
+                  + (f", plus {len(meta_cols)} columns of sample information ({', '.join(meta_cols)})"
+                     if meta_cols else ", no sample information"))
     if missing:
         report.append(f"empty cells: {missing}")
 

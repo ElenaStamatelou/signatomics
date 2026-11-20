@@ -53,7 +53,7 @@ def _people():
 
 
 def example_samples(plate: int | None = None) -> pd.DataFrame:
-    """The sample metadata that go with the example: one row per person.
+    """The sample information that go with the example: one row per person.
 
     Columns: ``sample_id``, ``group`` (``"case"`` / ``"control"``), ``age``, ``sex``. Synthetic values.
     ``plate``: ``None`` (default) gives all 60 people; ``1`` or ``2`` only the people on that plate

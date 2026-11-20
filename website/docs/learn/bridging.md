@@ -9,11 +9,20 @@ hide:
 
 # Bridging
 
-<ol class="sg-route" aria-label="Preprocessing route"><li class="done"><span class="dot"></span><a href="../data-import/">Data import</a></li><li class="done"><span class="dot"></span><a href="../quality-control/">Quality control</a></li><li class="done here opt"><span class="dot"></span>Bridging</li><li class="done"><span class="dot"></span><a href="../sample-metadata/">Sample metadata</a></li><li class="done"><span class="dot"></span><a href="../analysis-table/">Analysis table</a></li></ol>
+<ol class="sg-route" aria-label="Preprocessing route"><li class="done"><span class="dot"></span><a href="../data-import/">Data import</a></li><li class="done"><span class="dot"></span><a href="../quality-control/">Quality control</a></li><li class="done here opt"><span class="dot"></span>Bridging</li><li class="done"><span class="dot"></span><a href="../sample-metadata/">Sample information</a></li><li class="done"><span class="dot"></span><a href="../analysis-table/">Analysis table</a></li></ol>
 
-`bridge_plates` puts samples measured on several plates on one scale, using the **bridge samples**:
-the samples measured on more than one plate. With one plate, skip to
-[Sample metadata](sample-metadata.md).
+<div class="sg-io" role="group" aria-label="bridge_plates: from plates that read differently to plates on one scale">
+<div class="io-card">
+--8<-- "io/plates-two.svg"
+<div><p class="io-k">In</p><p class="io-v">Several plates</p><p class="io-s">each reads slightly differently</p></div></div>
+<div class="io-fn"><span class="io-codes"><code>bridge_plates</code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
+<div class="io-card">
+--8<-- "io/plates-one.svg"
+<div><p class="io-k">Out</p><p class="io-v">One scale</p><p class="io-s">every protein adjusted by its plate shift</p></div></div>
+<p class="io-meta"><strong>You need:</strong> a cleaned table with more than one plate (one plate: skip to <a href="../sample-metadata/">Sample information</a>) · <strong>Time:</strong> 5 min</p>
+</div>
+
+The **bridge samples**, measured on more than one plate, show how much each plate shifts.
 
 ## 1. Run it
 
@@ -63,7 +72,7 @@ P33 is broken on Plate 2 only, so only that measurement is removed.
 - **shift differently**: P33 moves unlike the other bridge samples. That is why it was removed
   on Plate 2.
 - **adjusted**: each protein gets its own adjustment factor, the median of its bridge samples'
-  differences, as in Olink's bridge normalization.
+  differences.
 - **originals**: the values before bridging stay in the columns `NPX_unbridged` and
   `LOD_unbridged`.
 
@@ -74,4 +83,4 @@ P33 is broken on Plate 2 only, so only that measurement is removed.
 Choose the reference plate or the bridge samples, bridge projects, save the adjustment factors,
 and the other charts: see all options of [`bridge_check` and `bridge_plates`](../functions/bridging.md).
 
-<div class="sg-lessonnav"><a href="../quality-control/">&larr; Quality control</a><a href="../sample-metadata/">Sample metadata: add your clinical data &rarr;</a></div>
+<div class="sg-lessonnav"><a href="../quality-control/">&larr; Quality control</a><a href="../sample-metadata/">Sample information: add your clinical data &rarr;</a></div>

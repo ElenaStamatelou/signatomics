@@ -299,8 +299,8 @@ def test_report_style_short_aligned_lines():
                          + table_lines([["X", "+1.00 NPX", "FDR 0.01"], ["LONGER", "-0.50 NPX", "FDR 0.04"]]))
     assert text.splitlines() == [
         "Group comparison: b vs a (Welch's t-test)",
-        "  samples:     3 a, 3 b",
-        "  FDR < 0.05:  1 protein",
+        "  samples     3 a, 3 b",
+        "  FDR < 0.05  1 protein",
         "    X        +1.00 NPX   FDR 0.01",
         "    LONGER   -0.50 NPX   FDR 0.04",
     ]

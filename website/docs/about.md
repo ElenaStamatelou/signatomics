@@ -14,13 +14,13 @@ data, written by [Elena Stamatelou](https://elenastamatelou.com). The first modu
 
 Researchers who analyse Olink data in Python: biomarker and machine-learning studies, cohorts
 measured on several plates or projects, and anyone who wants each cleaning step to be visible
-and repeatable. If you work in R, Olink's own R package covers much of the cleaning.
+and repeatable.
 
 ## Status
 
-Version 0.1.0, the first release. Preprocessing (data import, quality control, bridging, sample
-metadata, the analysis table), statistics (compare groups, correlate, adjusting for covariates)
-and the biomarker signature (find it, then check it) work, each covered by automatic tests. Built-in
+Version 0.2.0. Preprocessing (data import, quality control, bridging, sample information, the
+analysis table), statistics (compare groups, correlate, adjusting for covariates) and the biomarker
+signature (find it, explain it with SHAP, check it) work, each covered by automatic tests. Built-in
 synthetic data lets you try everything.
 Version 0.x means function names may still change; every change is listed with each release.
 
@@ -33,7 +33,7 @@ feedback is very welcome.
   <li class="done">Read NPX files: long and wide layouts; .csv, .txt, .xlsx and .parquet</li>
   <li class="done">Quality control: a quality check and charts, then your choices applied, with every removal reported</li>
   <li class="done">Bridging plates and projects, with independent checks</li>
-  <li class="done">Sample metadata, with a report of every ID without a match</li>
+  <li class="done">Sample information, with a report of every ID without a match</li>
   <li class="done">Built-in synthetic example data</li>
   <li class="done">The analysis table: one row per sample, one column per protein (<code>to_wide</code>)</li>
   <li class="done">Compare groups and correlate: one test chosen in advance, effect sizes with confidence intervals, FDR across all proteins, volcano plots</li>

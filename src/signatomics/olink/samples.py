@@ -80,15 +80,14 @@ def add_sample_info(npx: pd.DataFrame, samples, *, on: str, npx_on: str = "Sampl
     matched = protein_ids & list_ids
     exact = raw_protein & raw_list
 
-    report.append(f"matched on: {npx_on} (NPX data) = {on} (your sample metadata)")
-    report.append(f"matched: {len(matched)} of {len(protein_ids)} sample IDs in the NPX data"
+    report.append(f"matched on: {npx_on} (NPX data) = {on} (your sample information)")
+    report.append(f"{'[ok]' if matched == protein_ids else '[!]'} matched: {len(matched)}/{len(protein_ids)} sample IDs"
                   + (f" ({len(matched) - len(exact)} only after tidying the IDs, e.g. \"308 BIS\" = \"308_BIS\")"
                      if len(matched) > len(exact) else ""))
     if controls:
-        report.append(f"control samples: {len(controls)}, without sample metadata")
+        report.append(f"control samples: {len(controls)} (no sample information)")
     if protein_ids - list_ids:
-        report.append(f"WARNING missing from your sample metadata "
-                      f"(kept, without sample metadata): {_examples(protein_ids - list_ids)}")
+        report.append(f"[!] no information: {_examples(protein_ids - list_ids)} (kept)")
     if list_ids - protein_ids:
         report.append(f"not in NPX data: {_examples(list_ids - protein_ids)}")
 
@@ -96,12 +95,11 @@ def add_sample_info(npx: pd.DataFrame, samples, *, on: str, npx_on: str = "Sampl
     clashes = [c for c in extra if c in df.columns]
     info = info.rename(columns={c: f"{c}_samplelist" for c in clashes})
     if clashes:
-        report.append("columns in both tables (yours renamed with the ending _samplelist): "
-                      + ", ".join(clashes))
+        report.append("renamed (in both tables): " + ", ".join(f"{c} -> {c}_samplelist" for c in clashes))
 
     out = df.merge(info, on="sample", how="left", validate="many_to_one")
     out.attrs = dict(npx.attrs)
     out.attrs["sample_report"] = report
     if verbose:
-        print(format_report("Sample metadata added", report))
+        print(format_report("Sample information added", report))
     return out

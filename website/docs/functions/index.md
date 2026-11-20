@@ -1,6 +1,6 @@
 ---
 title: "Functions: every signatomics function for Olink data"
-description: "Every signatomics function for Olink data: reading NPX files, quality control, plate bridging, sample metadata, the analysis table, statistics and biomarker signatures."
+description: "Every signatomics function for Olink data: reading NPX files, quality control, plate bridging, sample information, the analysis table, statistics and biomarker signatures."
 hide:
   - toc
 ---
@@ -24,7 +24,7 @@ from signatomics.signature import ...   # machine learning
 | [Data import](reading.md) | | [`read_npx`](reading.md#read_npx) | |
 | [Quality control](quality.md) | [`qc_report`](quality.md#qc_report) | [`apply_qc`](quality.md#apply_qc) | [`plot_npx_strip`](quality.md#plot_npx_strip), [`plot_sample_qc`](quality.md#plot_sample_qc), [`plot_below_lod`](quality.md#plot_below_lod), [`plot_group_by_plate`](quality.md#plot_group_by_plate) |
 | [Bridging](bridging.md) | [`bridge_check`](bridging.md#bridge_check) | [`bridge_plates`](bridging.md#bridge_plates) | [`plot_bridge_shift`](bridging.md#plot_bridge_shift), [`plot_bridge_bland_altman`](bridging.md#plot_bridge_bland_altman), [`plot_bridge_scatter`](bridging.md#plot_bridge_scatter), [`plot_bridge_pca`](bridging.md#plot_bridge_pca) |
-| [Sample metadata](samples.md) | | [`add_sample_info`](samples.md#add_sample_info) | |
+| [Sample information](samples.md) | | [`add_sample_info`](samples.md#add_sample_info) | |
 | [Analysis table](analysis-table.md) | | [`to_wide`](analysis-table.md#to_wide) | |
 | [Statistics](stats.md) | | [`compare_groups`](stats.md#compare_groups), [`correlate`](stats.md#correlate) | [`plot_volcano`](stats.md#plot_volcano), [`plot_volcano_pair`](stats.md#plot_volcano_pair) |
 | [Signature](signature.md) | [`protein_contributions`](signature.md#protein_contributions), [`learning_curve`](signature.md#learning_curve), [`selection_curve`](signature.md#selection_curve) | [`find_signature`](signature.md#find_signature) | [`plot_signature_performance`](signature.md#charts), [`plot_selection_frequency`](signature.md#charts), [`plot_contributions`](signature.md#charts), [`plot_curve`](signature.md#charts) |
@@ -50,7 +50,7 @@ from signatomics.signature import ...   # machine learning
       with `show_ids=True`.
     - **Every chart looks the same way:** a title saying what is shown, a subtitle saying how to
       read it, the legend above the plot, dots for samples, axis titles with their units, and
-      Olink's words (protein, bridge samples, LOD). On this website every chart is interactive:
+      the same words everywhere (protein, bridge samples, LOD). On this website every chart is interactive:
       hover for values, drag to zoom, double-click to reset.
 
 ## The standard table

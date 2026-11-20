@@ -173,7 +173,7 @@ def find_signature(table: pd.DataFrame, outcome: str, *, positive=None, task: st
     Parameters
     ----------
     table : the analysis table from ``to_wide`` (one row per sample, one column per protein, your
-        sample metadata included).
+        sample information included).
     outcome : the column to predict. Two classes (binary), three or more classes (multiclass) or
         a number (continuous); ``task="auto"`` decides from the column.
     positive : binary only, required: the class to predict, e.g. ``"T2DM"``. Predictions are the
@@ -245,7 +245,7 @@ def find_signature(table: pd.DataFrame, outcome: str, *, positive=None, task: st
                           proteins=prot, signature=signature, folds=pd.DataFrame(fold_rows),
                           predictions=predictions)
     res._inputs = dict(P=P, C=C, y=y, task=task, classes=classes, models=models, n_splits=n_splits,
-                       n_repeats=n_repeats, seed=seed)
+                       n_repeats=n_repeats, seed=seed, min_frequency=min_frequency)
     if signature:
         res._final = _Final(P, C, y, task, signature, models, seed, classes)
         res._final.covariates = covariates
@@ -308,10 +308,10 @@ def _report_lines(res, n, n_prot, n_folds, n_splits, n_repeats, min_frequency, i
     sig = res.signature
     if sig:
         top = res.proteins[res.proteins["in_signature"]].head(8)
-        lines.append(f"signature: {_n(len(sig), 'protein')}, chosen in at least {min_frequency:.0%} of the folds")
+        lines.append(f"signature (>={min_frequency:.0%} folds): {_n(len(sig), 'protein')}")
         lines += table_lines([[str(r["protein"]), f"{r['frequency']:.0%}"] for _, r in top.iterrows()])
         if len(sig) > 8:
             lines.append(f"  ... {len(sig)} in total, in .signature")
     else:
-        lines.append(f"signature: none (no protein chosen in at least {min_frequency:.0%} of the folds)")
+        lines.append(f"signature (>={min_frequency:.0%} folds): no protein")
     return lines

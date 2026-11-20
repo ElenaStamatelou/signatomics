@@ -16,16 +16,33 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install build pytest
+      - run: pip install build
       - run: python -m build                       # makes the files that go to PyPI (in dist/)
-      - run: pip install "dist/$(ls dist | grep whl)[olink]" && pytest -q   # the built package passes the tests
       - uses: actions/upload-artifact@v5
         with:
           name: dist
           path: dist/
 
+  test:                                            # the built package passes the tests on every
+    needs: build                                   # Python version signatomics promises (>= 3.10)
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7                  # for the tests/ folder
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: actions/download-artifact@v5
+        with:
+          name: dist
+          path: dist/
+      - run: pip install pytest "dist/$(ls dist | grep whl)[olink]"
+      - run: pytest -q
+
   publish:
-    needs: build
+    needs: test                                    # nothing is published unless every version passed
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

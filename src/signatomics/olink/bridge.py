@@ -155,9 +155,9 @@ def bridge_check(npx: pd.DataFrame, *, batch: str = "PlateID", reference=None, g
     batch : the column that tells the plates or projects apart (default ``"PlateID"``; use e.g.
         ``"Project"`` when bridging two whole projects whose plate names may overlap).
     reference : the plate the others are compared with; default the plate with most samples.
-    samples, on : your sample metadata and its ID column, when ``group`` is not yet a column of
+    samples, on : your sample information and its ID column, when ``group`` is not yet a column of
         ``npx`` (only looked up, as in ``qc_report``).
-    group : a column of your sample metadata (e.g. ``"diabetes"``). Checks whether the bridging
+    group : a column of your sample information (e.g. ``"diabetes"``). Checks whether the bridging
         samples represent the groups, and whether the plate shift is the same in every group -
         if not, bridging could add or remove a group difference.
     bridges : the sample IDs to use as bridging samples; default every sample measured on the
@@ -209,21 +209,19 @@ def bridge_check(npx: pd.DataFrame, *, batch: str = "PlateID", reference=None, g
             f"{plate}: {_nz(pp['shift'].median()):+.2f} NPX compared with {ref} (median over proteins), "
             f"from {n_br} bridge samples")
         chk.lines.append(
-            f"  per protein: {_nz(pp['shift'].min()):+.2f} to {_nz(pp['shift'].max()):+.2f} NPX; "
-            f"{len(shifted)} of {len(pp)} proteins shifted by more than {tolerance:g}")
+            f"  per protein: {_nz(pp['shift'].min()):+.2f} to {_nz(pp['shift'].max()):+.2f} NPX")
         chk.lines.append(
-            f"  noise: {pp['spread'].median():.2f} NPX per protein (typical IQR of the bridge "
-            f"samples' differences)")
+            f"  {'[!]' if len(shifted) else '[ok]'} shifted (>{tolerance:g} NPX): {len(shifted)}/{len(pp)} proteins")
+        chk.lines.append(
+            f"  noise: {pp['spread'].median():.2f} NPX per protein (typical IQR of the differences)")
         if n_br < min_bridges:
-            chk.lines.append(f"  WARNING only {n_br} bridge samples, fewer than {min_bridges}: the "
-                             f"shift per protein is uncertain")
+            chk.lines.append(f"  [!] bridge samples (<{min_bridges}): only {n_br}; the shift per protein is uncertain")
         ss = s[s["plate"] == plate]
         med = ss["shift"].median()
         mad = (ss["shift"] - med).abs().median() * 1.4826
         odd = ss[(ss["shift"] - med).abs() > max(3 * mad, 0.25)] if len(ss) >= 5 else ss.iloc[0:0]
         if len(odd):
-            chk.lines.append(f"  shift differently: {_ids(odd['sample'], show_ids)} (bridge samples "
-                             f"that shift unlike the others)")
+            chk.lines.append(f"  [!] shift differently: {_ids(odd['sample'], show_ids)}")
 
     if "Bridge_adjustment" in npx.columns:
         chk.lines.append("note: already bridged, so the shifts above are about 0")
@@ -239,8 +237,7 @@ def bridge_check(npx: pd.DataFrame, *, batch: str = "PlateID", reference=None, g
         chk.lines.append(f"'{group}' among the bridge samples: " + "; ".join(parts))
         missing = [str(g) for g in everyone.index if in_bridges.get(g, 0) == 0]
         if missing:
-            chk.lines.append(f"  WARNING no bridge samples from: {', '.join(missing)} - it cannot "
-                             f"be checked whether the plate shift is the same for this group")
+            chk.lines.append(f"  [!] no bridge samples from: {', '.join(missing)} (shift per group not checkable)")
         dg = d.assign(_group=d["sample"].map(groups)).dropna(subset=["_group"])
         per_sample = dg.groupby(["plate", "_group", "sample"])["difference"].median()
         overall = per_sample.groupby(["plate", "_group"]).median()
@@ -255,7 +252,7 @@ def bridge_check(npx: pd.DataFrame, *, batch: str = "PlateID", reference=None, g
         big = chk.by_group[chk.by_group["difference"] > 0.5]
         if len(big):
             chk.lines.append(
-                f"  proteins whose shift differs by more than 0.5 NPX between groups: "
+                f"  [!] shift by group (>0.5 NPX): "
                 f"{', '.join(map(str, big.index[:10]))}" + (f" ... ({len(big)} in total)" if len(big) > 10 else ""))
 
     if verbose:
