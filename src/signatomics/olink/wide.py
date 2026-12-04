@@ -56,20 +56,50 @@ def _sample_columns(df: pd.DataFrame) -> list[str]:
 def to_wide(npx: pd.DataFrame, *, values: str = "NPX", verbose: bool = True) -> pd.DataFrame:
     """Turn the long NPX table into the analysis table: one row per sample, one column per protein.
 
+    - Control samples and control assays are left out.
+    - A sample measured more than once (a bridge sample, or a repeat) gets the average of its NPX
+      values, so every sample counts once.
+    - Each protein becomes one column, named after the protein. A protein name used by more than
+      one OlinkID (the same protein on several Explore panels) gets the OlinkID added, e.g.
+      ``IL6 (OID20101)``.
+    - The columns of your sample information come first.
+
+    Read more in [Learn: Analysis table](https://signatomics.elenastamatelou.com/learn/analysis-table/).
+
     Parameters
     ----------
-    npx : the preprocessed long table (from ``read_npx`` and the steps after
-        it). Sample information added with ``add_sample_info`` is carried over.
-    values : what goes in the protein columns:
-        ``"NPX"`` (default) the NPX value, averaged when a sample was measured more than once;
-        ``"below_lod"`` True where that NPX value is below the detection limit (LOD averaged the
-        same way). Pass this second table to ``compare_groups(below_lod=...)`` to see the share
-        below LOD per group.
-    verbose : print the report.
+    npx : DataFrame
+        The preprocessed long table (after ``add_sample_info``).
+    values : str
+        ``"NPX"``: the NPX values. ``"below_lod"``: True where the value is below the LOD (the LOD
+        averaged the same way), for ``compare_groups(below_lod=...)``.
+    verbose : bool
+        Print the report.
 
-    Returns a table with one row per sample (index ``sample``: the tidy sample ID), your sample
-    information first, then one column per protein. ``table.attrs["proteins"]`` lists the protein
-    columns; ``table.attrs["wide_report"]`` holds the report.
+    Returns
+    -------
+    DataFrame
+        One row per sample (index ``sample``, the tidy sample ID). ``table.attrs["proteins"]`` lists
+        the protein columns; ``table.attrs["wide_report"]`` holds the report.
+
+    Raises
+    ------
+    ValueError
+        No ``NPX`` column; ``values="below_lod"`` without a ``LOD`` column; or a column of your
+        sample information has the name of a protein.
+
+    See Also
+    --------
+    - [`add_sample_info`][signatomics.olink.add_sample_info] : add the sample information first
+    - [`compare_groups`][signatomics.stats.compare_groups] : one of the functions that use the table
+
+    Examples
+    --------
+    ```python
+    clean = so.bridge_plates(so.apply_qc(so.read_npx([so.example_npx_file(plate=1), so.example_npx_file(plate=2)])))
+    data = so.add_sample_info(clean, so.example_sample_file(), on="sample_id")
+    table = so.to_wide(data)
+    ```
     """
     if values not in ("NPX", "below_lod"):
         raise ValueError("values must be 'NPX' or 'below_lod'.")

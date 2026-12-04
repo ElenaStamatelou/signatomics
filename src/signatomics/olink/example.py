@@ -3,18 +3,18 @@
 The values are synthetic (no person, no study) and the same every time. They look like a small
 Olink Target 96 study: 60 people (30 cases, 30 controls), 92 proteins (named after the
 Target 96 Inflammation panel), measured on two plates, one NPX file per plate: P01-P40 on
-plate 1, P29-P60 on plate 2. People P29-P40 are on both plates: the bridge samples. Plate 2
+plate 1, P29-P60 on plate 2, and one sample information file (group, age, sex). People P29-P40 are on both plates: the bridge samples. Plate 2
 reads higher than plate 1, by a different amount per protein. Each plate also holds the 8
 controls of a Target 96 plate (3 negative, 3 plate and 2 sample controls), marked in
 ``SampleType`` as in Olink's exports.
 
 Built in on purpose, so the checks have something to find:
 
-- Plate 1: P05 with QC status WARN, P20 with FAIL, P07 far too low on every protein (an outlier);
-- Plate 2: P41 with QC status WARN, P33 far too low on every protein (a broken bridge sample);
+- Plate 1: P05 with QC status WARN, P20 with FAIL, P07 1.5 NPX low on every protein (an outlier);
+- Plate 2: P41 with QC status WARN, P33 1.5 NPX low on every protein (a broken bridge sample);
 - ten proteins mostly below the LOD, and a few around it;
 - IL-17C detectable mostly in cases;
-- four proteins higher in cases (IL6, CXCL10, HGF, OSM).
+- five proteins higher in cases (IL-17C, IL6, OSM, CXCL10, HGF; the first three most).
 """
 
 from __future__ import annotations
@@ -52,35 +52,21 @@ def _people():
     return ids, group
 
 
-def example_samples(plate: int | None = None) -> pd.DataFrame:
-    """The sample information that go with the example: one row per person.
-
-    Columns: ``sample_id``, ``group`` (``"case"`` / ``"control"``), ``age``, ``sex``. Synthetic values.
-    ``plate``: ``None`` (default) gives all 60 people; ``1`` or ``2`` only the people on that plate
-    (P01-P40 or P29-P60), to go with ``example_file(1)`` or ``example_file(2)``.
-    """
-    if plate not in (None, 1, 2):
-        raise ValueError("The example has two plates: example_samples(1) or example_samples(2).")
+def _samples_table() -> pd.DataFrame:
+    """The sample information of the example (written to ``data/example_samples.csv``)."""
     rng = np.random.default_rng(7)
     ids, group = _people()
-    table = pd.DataFrame({
+    return pd.DataFrame({
         "sample_id": ids,
         "group": group,
         "age": rng.integers(35, 76, len(ids)),
         "sex": rng.choice(["female", "male"], len(ids)),
     })
-    if plate is not None:
-        table = table.iloc[:40] if plate == 1 else table.iloc[28:]
-    return table.reset_index(drop=True)
 
 
-def example_data() -> pd.DataFrame:
-    """Both example plates in one table, in long format, as ``read_npx`` returns them.
-
-    The same values as ``read_npx(example_file(1))`` and ``read_npx(example_file(2))`` stacked.
-    Columns: ``SampleID``, ``SampleType``, ``Index``, ``OlinkID``, ``Protein``, ``Panel``,
-    ``PlateID``, ``QC_Warning``, ``LOD``, ``MissingFreq``, ``NPX``.
-    """
+def _npx_table() -> pd.DataFrame:
+    """Both example plates in the standard table (written to ``data/example_plate1.csv`` and
+    ``data/example_plate2.csv``)."""
     rng = np.random.default_rng(2028)
     ids, group = _people()
     is_case = dict(zip(ids, (g == "case" for g in group)))
@@ -104,7 +90,7 @@ def example_data() -> pd.DataFrame:
             + [(s, "Plate 2", "SAMPLE") for s in ids[28:]]
             + [(c, "Plate 2", t) for t, c in CONTROLS])
     status = {("P05", "Plate 1"): "WARN", ("P20", "Plate 1"): "FAIL", ("P41", "Plate 2"): "WARN"}
-    broken = {("P07", "Plate 1"), ("P33", "Plate 2")}               # far too low on every protein
+    broken = {("P07", "Plate 1"), ("P33", "Plate 2")}               # 1.5 NPX low on every protein
 
     rows, index = [], {"Plate 1": 0, "Plate 2": 0}
     for s, plate, kind in plan:
@@ -116,7 +102,7 @@ def example_data() -> pd.DataFrame:
                 npx = (base + person[(s, p)] + (HIGHER_IN_CASES.get(p, 0.0) if is_case[s] else 0.0)
                        + rng.normal(0, 0.25))
                 if (s, plate) in broken:
-                    npx -= 5.0
+                    npx -= 1.5
             elif kind == "NEGATIVE_CONTROL":                         # background: below the LOD
                 npx = lod1[p] + (shift[p] if on2 else 0.0) - 1.5 + rng.normal(0, 0.3)
             else:                                                    # plate and sample controls
@@ -136,12 +122,72 @@ def example_data() -> pd.DataFrame:
     return df
 
 
-def example_file(plate: int = 1) -> str:
-    """Path to a small, synthetic NPX file that comes with the package: plate 1 or plate 2.
+def example_npx_file(plate: int = 1) -> str:
+    """The path to the synthetic NPX file of one example plate. Read it like your own file.
 
-    Use it like your own file: ``read_npx(example_file())`` reads plate 1;
-    ``read_npx(example_file(2))`` reads plate 2 (for bridging).
+    The example study has 60 people (30 cases, 30 controls) and 92 proteins on two plates, one
+    file per plate. Plate 1 holds P01-P40 and plate 2 holds P29-P60, so P29-P40 are the bridge
+    samples. Each plate also holds 8 control samples. Problems are built in on purpose, so the
+    checks have something to find.
+
+    Read more in [Learn: Example data](https://signatomics.elenastamatelou.com/learn/example-data/).
+
+    Parameters
+    ----------
+    plate : int
+        ``1`` or ``2``. Plate 1: 40 samples and 8 controls; plate 2: 32 samples and 8 controls.
+
+    Returns
+    -------
+    str
+        The path of the file.
+
+    Raises
+    ------
+    ValueError
+        ``plate`` is not 1 or 2.
+
+    See Also
+    --------
+    - [`read_npx`][signatomics.olink.read_npx] : read one file, or a list of files
+    - [`example_sample_file`][signatomics.olink.example_sample_file] : the sample information
+
+    Examples
+    --------
+    ```python
+    plate1 = so.read_npx(so.example_npx_file(plate=1))
+    data = so.read_npx([so.example_npx_file(plate=1), so.example_npx_file(plate=2)])
+    ```
     """
     if plate not in (1, 2):
-        raise ValueError("The example has two plates: example_file(1) or example_file(2).")
+        raise ValueError("The example has two plates: example_npx_file(plate=1) or "
+                         "example_npx_file(plate=2).")
     return str(files("signatomics.olink") / "data" / f"example_plate{plate}.csv")
+
+
+def example_sample_file() -> str:
+    """The path to the sample information file of the example: one row per person.
+
+    A ``.csv`` file with the columns ``sample_id``, ``group`` (``"case"`` / ``"control"``), ``age``
+    and ``sex``, for all 60 people of both plates. Synthetic values.
+
+    Read more in [Learn: Example data](https://signatomics.elenastamatelou.com/learn/example-data/).
+
+    Returns
+    -------
+    str
+        The path of the file.
+
+    See Also
+    --------
+    - [`add_sample_info`][signatomics.olink.add_sample_info] : join it to the NPX data
+    - [`example_npx_file`][signatomics.olink.example_npx_file] : the NPX files of the same people
+
+    Examples
+    --------
+    ```python
+    data = so.read_npx([so.example_npx_file(plate=1), so.example_npx_file(plate=2)])
+    data = so.add_sample_info(data, so.example_sample_file(), on="sample_id")
+    ```
+    """
+    return str(files("signatomics.olink") / "data" / "example_samples.csv")

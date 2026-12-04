@@ -5,15 +5,16 @@ import pandas as pd
 import pytest
 from scipy import stats
 
-from signatomics.olink import add_sample_info, apply_qc, bridge_plates, example_data, example_samples, to_wide
+from signatomics.olink import (add_sample_info, apply_qc, bridge_plates, example_npx_file, example_sample_file,
+                               read_npx, to_wide)
 from signatomics.stats import compare_groups, correlate, fdr_bh, holm
 from signatomics.stats.compare import _jonckheere, _welch_anova, _welch_two
 
 
 @pytest.fixture(scope="module")
 def prepared():
-    clean = bridge_plates(apply_qc(example_data(), verbose=False), verbose=False)
-    return add_sample_info(clean, example_samples(), on="sample_id", verbose=False)
+    clean = bridge_plates(apply_qc(read_npx([example_npx_file(plate=1), example_npx_file(plate=2)]), verbose=False), verbose=False)
+    return add_sample_info(clean, example_sample_file(), on="sample_id", verbose=False)
 
 
 @pytest.fixture(scope="module")

@@ -29,7 +29,6 @@ warnings.filterwarnings("ignore")
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "website" / "snippets" / "outputs"
 DATA = ROOT / "data" / "PAD000040"
-DROPS = {"P07": "Plate 1", "P33": "Plate 2"}          # the lessons' decisions in quality control
 
 
 def save(name: str, run) -> None:
@@ -57,14 +56,13 @@ def quiet(func, *args, **kwargs):
 
 def example():
     print("synthetic example")
-    plate1 = quiet(so.read_npx, so.example_file())
-    samples1 = so.example_samples(1)
-    save("read_plate1", lambda: printed(so.read_npx, so.example_file()))
+    plate1 = quiet(so.read_npx, so.example_npx_file(plate=1))
+    samples1 = so.example_sample_file()
+    save("read_plate1", lambda: printed(so.read_npx, so.example_npx_file(plate=1)))
     save("qc_report_plate1", lambda: so.qc_report(plate1, verbose=False))
     save("apply_qc_plate1", lambda: printed(so.apply_qc, plate1))
     save("apply_qc_plate1_keep_fail", lambda: printed(so.apply_qc, plate1, drop_fail=False))
-    save("apply_qc_plate1_drop_p07", lambda: printed(so.apply_qc, plate1, drop_samples=["P07"]))
-    save("example_samples_head", lambda: samples1.head())
+    save("example_samples_head", lambda: pd.read_csv(samples1).head())
     save("add_sample_info_plate1", lambda: printed(so.add_sample_info, plate1, samples1, on="sample_id"))
 
     # Start: one plate, all the way to a first group comparison (Elena, 17 Nov 2026)
@@ -78,25 +76,26 @@ def example():
     start_sig = quiet(find_signature, start_table, "group", positive="case")
     save("start_find_signature", lambda: start_sig)
 
-    both = pd.concat([quiet(so.read_npx, so.example_file(1)), quiet(so.read_npx, so.example_file(2))],
-                     ignore_index=True)
+    both = quiet(so.read_npx, [so.example_npx_file(plate=1), so.example_npx_file(plate=2)])
     clean = quiet(so.apply_qc, both)
+    # Functions pages: both plates, with the groups (Elena, 3 Dec 2026: synthetic data only)
+    samples = so.example_sample_file()
+    save("fn_qc_report", lambda: so.qc_report(both, group="group", samples=samples, on="sample_id",
+                                              verbose=False))
+    save("fn_apply_qc", lambda: printed(so.apply_qc, both))
+    save("fn_add_sample_info", lambda: printed(so.add_sample_info, both, samples, on="sample_id"))
+    save("fn_bridge_check", lambda: so.bridge_check(clean, group="group", samples=samples, on="sample_id",
+                                                    verbose=False))
     save("bridge_check", lambda: so.bridge_check(clean, verbose=False))
     save("bridge_plates", lambda: printed(so.bridge_plates, clean))
-    clean_drops = quiet(so.apply_qc, both, drop_samples=DROPS)
-    combined = quiet(so.bridge_plates, clean_drops)
-    save("bridge_plates_drops", lambda: printed(so.bridge_plates, clean_drops))
+    combined = quiet(so.bridge_plates, clean)      # the lessons keep the outliers (Elena, 23 Nov 2026)
     save("add_sample_info_combined",
-         lambda: printed(so.add_sample_info, combined, so.example_samples(), on="sample_id"))
-    with_samples = quiet(so.add_sample_info, combined, so.example_samples(), on="sample_id")
+         lambda: printed(so.add_sample_info, combined, so.example_sample_file(), on="sample_id"))
+    with_samples = quiet(so.add_sample_info, combined, so.example_sample_file(), on="sample_id")
     save("to_wide", lambda: printed(so.to_wide, with_samples))
     table = quiet(so.to_wide, with_samples)
 
     save("analysis_table_head", lambda: table.iloc[:3, :7].round(2))
-    clean_all = quiet(so.apply_qc, both)
-    no_drops = quiet(so.add_sample_info, quiet(so.bridge_plates, clean_all), so.example_samples(),
-                     on="sample_id")
-    save("to_wide_no_drops", lambda: printed(so.to_wide, no_drops))
 
     save("compare_groups", lambda: printed(compare_groups, table, "group", reference="control"))
     save("correlate", lambda: printed(correlate, table, "age"))
@@ -121,7 +120,7 @@ def pad000040():
     dt1, dt2 = DATA / "inflam_NASH_dt1.raw.csv", DATA / "inflam_PRA_dt2.raw.csv"
     manifest = DATA / "2025.05.08_sample_manifest.xlsx"
     save("pad_read_plate2", lambda: printed(so.read_npx, dt2))
-    plates = pd.concat([quiet(so.read_npx, dt1), quiet(so.read_npx, dt2)], ignore_index=True)
+    plates = quiet(so.read_npx, [dt1, dt2])
     save("pad_qc_report", lambda: so.qc_report(plates, group="diabetes", samples=manifest, on="FIF ID",
                                                show_ids=False, verbose=False))
     save("pad_apply_qc", lambda: printed(so.apply_qc, plates, show_ids=False))
@@ -132,11 +131,9 @@ def pad000040():
     bridged = quiet(so.bridge_plates, clean)
     save("pad_add_sample_info", lambda: printed(so.add_sample_info, bridged, manifest, on="FIF ID"))
     save("pad_add_sample_info_plates", lambda: printed(so.add_sample_info, plates, manifest, on="FIF ID"))
-    data = quiet(so.add_sample_info, plates, manifest, on="FIF ID")
-    clean249 = quiet(so.apply_qc, data, drop_samples={"249": "Inflammation PRAESIIDIUM Giraudi 04_03_2025"})
-    bridged249 = quiet(so.bridge_plates, clean249)
-    save("pad_to_wide", lambda: printed(so.to_wide, bridged249))
-    table = quiet(so.to_wide, bridged249)
+    data = quiet(so.add_sample_info, bridged, manifest, on="FIF ID")   # every sample kept (249 too)
+    save("pad_to_wide", lambda: printed(so.to_wide, data))
+    table = quiet(so.to_wide, data)
     order = ["No diabetes", "Prediabetes", "T2DM"]
     save("pad_trend", lambda: printed(compare_groups, table, "diabetes", reference="No diabetes",
                                       ordered=True, order=order))

@@ -14,8 +14,8 @@ build on it later.
 📖 **Documentation:** <https://signatomics.elenastamatelou.com>
 
 > **Status:** version 0.2.0 (what changed: [CHANGELOG](CHANGELOG.md)). The Olink module reads data,
-> controls its quality, bridges plates and adds your sample information; `signatomics.stats` compares
-> groups and correlates; `signatomics.signature` finds, explains (SHAP) and checks a biomarker signature.
+> controls its quality, bridges plates and adds your sample information; `signatomics.eda` draws a
+> PCA and violin plots; `signatomics.stats` compares groups and correlates; `signatomics.signature` finds, explains (SHAP) and checks a biomarker signature.
 > Function names may still change while the version starts with 0.
 > Bugs, questions and ideas: [open an issue](https://github.com/ElenaStamatelou/signatomics/issues).
 
@@ -24,7 +24,7 @@ build on it later.
 ```python
 import signatomics.olink as so
 
-data  = so.read_npx(so.example_file())    # a synthetic example NPX file; your own: so.read_npx("my_npx_file.csv")
+data  = so.read_npx(so.example_npx_file(plate=1))    # a synthetic example NPX file; your own: so.read_npx("my_npx_file.csv")
 so.qc_report(data)                        # look at quality: your data stays as it is
 clean = so.apply_qc(data)                 # remove the control samples and the samples that failed QC
 ```
@@ -61,6 +61,7 @@ Requires Python 3.10 or newer. See [Your first analysis](https://signatomics.ele
 | Module | Data | Status |
 |---|---|---|
 | `signatomics.olink` | Olink (PEA) proteomics: Target 96/48, Explore, Explore HT, Reveal | in development |
+| `signatomics.eda` | exploration: PCA, box and violin plots per group | in development |
 | `signatomics.stats` | compare groups, correlate, adjust for covariates: every assay, effect sizes, FDR | in development |
 | `signatomics.signature` | biomarker signature with nested cross-validation, and its checks | in development |
 | core | one standard table, combining data types | planned |

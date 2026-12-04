@@ -6,4 +6,4 @@ Group comparison: trend over No diabetes < Prediabetes < T2DM (linear trend, rob
   FDR < 0.05  3/92 proteins
     IL8     +0.30 NPX   FDR 0.016
     Flt3L   +0.23 NPX   FDR 0.016
-    CDCP1   +0.23 NPX   FDR 0.033
+    CDCP1   +0.23 NPX   FDR 0.032

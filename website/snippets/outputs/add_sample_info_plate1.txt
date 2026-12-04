@@ -2,3 +2,4 @@ Sample information added
         matched on       SampleID (NPX data) = sample_id (your sample information)
   [ok]  matched          40/40 sample IDs
         control samples  8 (no sample information)
+        not in NPX data  P41, P42, P43, P44, P45, P46, P47, P48, P49, P50, ... (20 in total)

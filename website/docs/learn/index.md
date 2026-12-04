@@ -1,6 +1,6 @@
 ---
 title: "Learn: the route through Olink data in Python"
-description: "Lessons on Olink data in Python: preprocessing (data import, quality control, bridging, sample information, analysis table), statistical analysis (compare groups, correlate, adjust for confounders) and machine learning (find and check a biomarker signature)."
+description: "Lessons on Olink data in Python: preprocessing (data import, quality control, bridging, sample information, analysis table, exploring the data with a PCA), statistical analysis (compare groups, correlate, adjust for confounders) and machine learning (find and check a biomarker signature)."
 hide:
   - toc
 ---
@@ -16,4 +16,4 @@ with one plate; Bridging adds a second.
 
 --8<-- "route.html"
 
-On real data: [Examples](../examples/index.md) runs all the steps on public Olink studies.
+On real data: [Case studies](../examples/index.md) runs all the steps on public Olink studies.

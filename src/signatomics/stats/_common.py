@@ -27,7 +27,33 @@ def _proteins(table: pd.DataFrame, proteins, exclude: list[str]) -> list[str]:
 
 
 def fdr_bh(p) -> np.ndarray:
-    """Benjamini-Hochberg FDR. Missing p-values stay missing and do not count in the family."""
+    """Benjamini-Hochberg adjusted p-values (the FDR).
+
+    Missing p-values stay missing and do not count in the family.
+
+    Read more in [Learn: Compare groups](https://signatomics.elenastamatelou.com/learn/compare-groups/).
+
+    Parameters
+    ----------
+    p : array-like
+        The p-values.
+
+    Returns
+    -------
+    numpy.ndarray
+        The adjusted p-values, in the same order.
+
+    See Also
+    --------
+    - [`holm`][signatomics.stats.holm] : a stricter correction
+
+    Examples
+    --------
+    ```python
+    from signatomics.stats import fdr_bh
+    fdr_bh([0.01, 0.04, 0.03, 0.20])
+    ```
+    """
     p = np.asarray(p, dtype=float)
     out = np.full(p.shape, np.nan)
     ok = ~np.isnan(p)
@@ -45,7 +71,33 @@ def fdr_bh(p) -> np.ndarray:
 
 
 def holm(p) -> np.ndarray:
-    """Holm adjustment within one family. Missing p-values stay missing."""
+    """Holm adjusted p-values.
+
+    Missing p-values stay missing and do not count in the family.
+
+    Read more in [Learn: Compare groups](https://signatomics.elenastamatelou.com/learn/compare-groups/).
+
+    Parameters
+    ----------
+    p : array-like
+        The p-values.
+
+    Returns
+    -------
+    numpy.ndarray
+        The adjusted p-values, in the same order.
+
+    See Also
+    --------
+    - [`fdr_bh`][signatomics.stats.fdr_bh] : the correction the statistics functions use
+
+    Examples
+    --------
+    ```python
+    from signatomics.stats import holm
+    holm([0.01, 0.04, 0.03, 0.20])
+    ```
+    """
     p = np.asarray(p, dtype=float)
     out = np.full(p.shape, np.nan)
     ok = ~np.isnan(p)
@@ -73,7 +125,23 @@ def _n(count: int, word: str) -> str:
 
 @dataclass
 class StatsResult:
-    """Result of a statistics function: summary lines plus the tables behind them."""
+    """Result of [`compare_groups`][signatomics.stats.compare_groups] and [`correlate`][signatomics.stats.correlate].
+
+    It prints as the report.
+
+    Attributes
+    ----------
+    title : str
+        What was tested.
+    lines : list of str
+        The report lines.
+    table : DataFrame
+        One row per protein, sorted by p. The columns are listed under each function.
+    pairwise : DataFrame or None
+        With three or more groups: every pair of groups, Holm-adjusted within each protein.
+    not_tested : DataFrame
+        Proteins left out, with the reason. They stay out of the FDR.
+    """
 
     title: str = ""
     lines: list[str] = field(default_factory=list)

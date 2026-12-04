@@ -41,11 +41,11 @@ def _volcano_panel(fig, t, effect, alpha, labels, row=None, col=None):
             customdata=np.column_stack([part["protein"].astype(str), part["ci_low"], part["ci_high"],
                                         part["p"], part["fdr"]]),
             hovertemplate=hover, **at)
-    # the zero line and the FDR line (the p-value of the weakest protein that passed)
+    # the zero line and the FDR line: at the p-value of the weakest protein that passed
     fig.add_vline(x=0, line=dict(color=AXIS, width=1), **at)
     if hit.any():
         fig.add_hline(y=t.loc[hit, "_y"].min(), line=dict(color=INK_2, width=1, dash="dot"),
-                      annotation_text=f"FDR {alpha:g}", annotation_position="top left",
+                      annotation_text=f"on or above: FDR < {alpha:g}", annotation_position="top left",
                       annotation_font=dict(size=11, color=INK_2), **at)
     # the strongest findings named, with a short leader line pointing to the middle
     for i, (_, r) in enumerate(t[hit].sort_values("p").head(labels).iterrows()):
@@ -62,12 +62,46 @@ def _symmetric(lim):
 
 
 def plot_volcano(result: StatsResult, *, alpha: float = 0.05, labels: int = 10) -> go.Figure:
-    """Volcano plot: the effect of every protein (x) against how sure it is (y, -log10 p).
+    """Every protein of a result at once: the effect (x) against how certain it is (y, -log10 p).
 
-    Works for ``compare_groups`` with two groups (x = difference in NPX, the log2 fold change),
-    with an ordered trend (x = slope per group step) and for ``correlate`` (x = r). Proteins with
-    an FDR below ``alpha`` are drawn in colour (navy = higher, crimson = lower) and the strongest
-    ``labels`` of them are named; hover any dot for its numbers.
+    For two groups x is the difference (log2 fold change), for a trend the slope, for a correlation
+    r. Proteins with an FDR below ``alpha`` are coloured (navy higher, crimson lower), and the
+    strongest ``labels`` of them are named. The dotted line lies at the weakest protein with an FDR
+    below ``alpha``: every protein on or above it passed.
+
+    Read more in [Learn: Compare groups](https://signatomics.elenastamatelou.com/learn/compare-groups/).
+
+    Parameters
+    ----------
+    result : StatsResult
+        From ``compare_groups`` (two groups, or ``ordered=True``) or ``correlate``.
+    alpha : float
+        The FDR cutoff.
+    labels : int
+        The number of proteins named.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    Raises
+    ------
+    ValueError
+        The result has no table, or no effect per protein (three or more unordered groups).
+
+    See Also
+    --------
+    - [`compare_groups`][signatomics.stats.compare_groups] : a result to draw
+    - [`correlate`][signatomics.stats.correlate] : a result to draw
+    - [`plot_volcano_pair`][signatomics.stats.plot_volcano_pair] : two results side by side
+
+    Examples
+    --------
+    ```python
+    from signatomics.stats import compare_groups, plot_volcano
+    plot_volcano(compare_groups(table, "group", reference="control"))
+    ```
     """
     t = result.table
     if t is None or t.empty:
@@ -88,12 +122,47 @@ def plot_volcano(result: StatsResult, *, alpha: float = 0.05, labels: int = 10) 
 
 def plot_volcano_pair(unadjusted: StatsResult, adjusted: StatsResult, *, alpha: float = 0.05,
                       labels: int = 6) -> go.Figure:
-    """Two volcano plots side by side on the same axes: unadjusted (left), adjusted (right).
+    """Two volcano plots side by side on the same axes: unadjusted (left) and adjusted (right).
 
-    Both results come from ``compare_groups`` on the same groups; the second is run with
-    ``covariates=[...]``. Proteins with an FDR below ``alpha`` are drawn in colour and the
-    strongest ``labels`` of each panel are named. A protein that keeps its place in the
-    right-hand panel does not owe its difference to the covariates.
+    Both results come from ``compare_groups`` on the same groups, the second with
+    ``covariates=[...]``. A protein that keeps its place in the right-hand plot does not owe its
+    difference to the covariates. Colours and the dotted line as in
+    [`plot_volcano`][signatomics.stats.plot_volcano].
+
+    Read more in [Learn: Compare groups](https://signatomics.elenastamatelou.com/learn/compare-groups/).
+
+    Parameters
+    ----------
+    unadjusted : StatsResult
+        The result without covariates.
+    adjusted : StatsResult
+        The same comparison with ``covariates``.
+    alpha : float
+        The FDR cutoff.
+    labels : int
+        The number of proteins named in each panel.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    Raises
+    ------
+    ValueError
+        A result has no table; no effect per protein; or the two results answer different
+        questions.
+
+    See Also
+    --------
+    - [`plot_volcano`][signatomics.stats.plot_volcano] : one result
+
+    Examples
+    --------
+    ```python
+    from signatomics.stats import plot_volcano_pair
+    plot_volcano_pair(result, adjusted)
+    ```
     """
     tables = []
     for res in (unadjusted, adjusted):

@@ -1,9 +1,10 @@
 """Bridging: line up plates (or projects) measured separately, using samples measured on both.
 
-The idea: a *bridging sample* is the same tube measured on two plates. Biology is identical, so
+The idea: a *bridge sample* is the same tube measured on two plates. Biology is identical, so
 any difference between its two values is technical. Per protein, the **median** difference over
-all bridging samples is the plate shift; it is added to every sample of the other plate, so that
-plate ends up on the scale of the reference plate. The reference plate is never changed.
+all bridge samples (plate minus reference) is the plate shift; it is subtracted from every sample
+of that plate, so the plate ends up on the scale of the reference plate. The reference plate is
+never changed. Why and how: https://signatomics.elenastamatelou.com/learn/bridging/
 
 Two steps, like the quality steps:
 
@@ -90,9 +91,9 @@ def _bridge_values(npx: pd.DataFrame, batch: str, bridges, exclude_warnings: boo
 def _bridge_differences(npx: pd.DataFrame, *, batch: str = "PlateID", reference=None,
                         bridges=None, exclude_warnings: bool = True,
                         exclude_below_lod: bool = False) -> pd.DataFrame:
-    """Per bridging sample and protein: how much higher the other plate reads than the reference.
+    """Per bridge sample and protein: how much higher the other plate reads than the reference.
 
-    Returns a long table with one row per bridging sample, protein and non-reference plate:
+    Returns a long table with one row per bridge sample, protein and non-reference plate:
     ``sample``, the protein columns, ``plate``, ``reference``, ``NPX_reference``, ``NPX_plate``
     and ``difference`` (= plate - reference, in NPX). Repeats on the same plate are averaged.
     The arguments are the same as for ``bridge_check``; shown as ``bridge_check(...).differences``.
@@ -124,12 +125,39 @@ def _bridge_differences(npx: pd.DataFrame, *, batch: str = "PlateID", reference=
 
 @dataclass
 class BridgeCheck:
-    """Result of ``bridge_check``: summary lines plus the tables behind them."""
+    """Result of [`bridge_check`][signatomics.olink.bridge_check]: the report lines plus the tables behind them.
+
+    It prints as the report. The ``factors`` table holds, for each protein and each plate other
+    than the reference, ``adjustment = -median(NPX on the plate - NPX on the reference)`` over the
+    bridge samples. You can inspect it, save it (``.to_csv``) and apply it later with
+    ``bridge_plates(..., factors=...)``.
+
+    Attributes
+    ----------
+    lines : list of str
+        The report lines.
+    differences : DataFrame
+        One row per bridge sample, protein and non-reference plate: ``sample`` (the tidy ID), the
+        protein columns, ``plate``, ``reference``, ``NPX_reference``, ``NPX_plate`` and
+        ``difference`` (plate minus reference). The reference is in ``.attrs["reference"]``. Empty
+        when no sample is on two plates.
+    proteins : DataFrame
+        Per plate and protein: ``shift`` (median difference), ``spread`` (IQR), ``bridges``
+        (number of pairs).
+    samples : DataFrame
+        Per plate and bridge sample: ``shift`` (median over proteins).
+    factors : DataFrame
+        Per plate and protein: ``plate``, ``reference``, ``OlinkID``, ``Assay``, ``adjustment``
+        (NPX to add; empty without a bridge pair), ``bridges``, ``spread`` (noise that bridging
+        cannot remove) and ``few_bridges`` (True when ``bridges < min_bridges``).
+    by_group : DataFrame or None
+        With ``group``: per protein, the shift in each group and their ``difference``.
+    """
 
     lines: list[str] = field(default_factory=list)
-    differences: pd.DataFrame | None = None  # one row per bridging sample, protein and plate
+    differences: pd.DataFrame | None = None  # one row per bridge sample, protein and plate
     proteins: pd.DataFrame | None = None     # per protein and plate: shift, spread, bridges
-    samples: pd.DataFrame | None = None      # per bridging sample and plate: overall shift
+    samples: pd.DataFrame | None = None      # per bridge sample and plate: overall shift
     factors: pd.DataFrame | None = None      # per plate and protein: the adjustment bridge_plates adds
     by_group: pd.DataFrame | None = None     # per protein: shift in each group (if group given)
 
@@ -145,36 +173,80 @@ def bridge_check(npx: pd.DataFrame, *, batch: str = "PlateID", reference=None, g
                  bridges=None, exclude_warnings: bool = True, exclude_below_lod: bool = False,
                  min_bridges: int = 8, tolerance: float = 0.1, show_ids: bool = True,
                  verbose: bool = True) -> BridgeCheck:
-    """Look at the difference between plates, using the bridging samples (changes nothing).
+    """Measure the difference between plates with the bridge samples. Your data stays as it is.
 
-    Run it before bridging (how big is the plate difference?) and after (is it gone?).
+    Run it before bridging (how big is the difference?) and after (is it gone?). For each plate,
+    the report gives the number of bridge samples; the typical shift and its range over proteins;
+    how many proteins are shifted by more than ``tolerance``; the noise (the typical spread); the
+    bridge samples that shift differently from the others (more than 3 robust SDs and 0.25 NPX
+    away); and, with ``group``, the shift in each group.
+
+    A sample measured twice on the same plate is averaged first. Control samples and control
+    proteins are never used. On a table that is already bridged, the shifts are about 0 by
+    construction, and the report says so; [`plot_bridge_pca`][signatomics.olink.plot_bridge_pca]
+    is the independent check.
+
+    Read more in [Learn: Bridging](https://signatomics.elenastamatelou.com/learn/bridging/).
 
     Parameters
     ----------
-    npx : table from ``read_npx`` (several plates in one table; ``pd.concat`` separate files).
-    batch : the column that tells the plates or projects apart (default ``"PlateID"``; use e.g.
-        ``"Project"`` when bridging two whole projects whose plate names may overlap).
-    reference : the plate the others are compared with; default the plate with most samples.
-    samples, on : your sample information and its ID column, when ``group`` is not yet a column of
-        ``npx`` (only looked up, as in ``qc_report``).
-    group : a column of your sample information (e.g. ``"diabetes"``). Checks whether the bridging
-        samples represent the groups, and whether the plate shift is the same in every group -
-        if not, bridging could add or remove a group difference.
-    bridges : the sample IDs to use as bridging samples; default every sample measured on the
-        reference and on another plate.
-    exclude_warnings : do not use bridging measurements with a quality warning (default True).
-    exclude_below_lod : use only pairs where both values are above the detection limit
-        (default False: below-LOD values are noisy but not biased, and dropping them leaves few
-        pairs for low proteins).
-    min_bridges : proteins with fewer usable pairs are flagged (``few_bridges`` in ``factors``).
-    tolerance : a protein whose median shift is larger than this (in NPX) is counted as
-        "still shifted".
-    show_ids : list sample IDs in the report; ``False`` gives counts only (for sharing).
+    npx : DataFrame
+        All plates in one table (``read_npx`` with a list of files), best after ``apply_qc``.
+    batch : str
+        The column that tells the plates apart. Use e.g. ``"Project"`` to bridge whole projects
+        whose plate names may overlap.
+    reference : str, optional
+        The plate that stays as it is. Default: the plate with the most samples.
+    bridges : list, optional
+        The sample IDs to use as bridges. Default: every sample on the reference plate and on the
+        other plate. IDs are matched after tidying (``"B 01"`` matches ``"B_01"``).
+    exclude_warnings : bool
+        Use only bridge samples with QC status PASS.
+    exclude_below_lod : bool
+        Use only pairs where both values are above the LOD.
+    group : str, optional
+        A column of your sample information. Checks whether the bridge samples cover every group,
+        and whether the shift is the same in each group.
+    samples : path or DataFrame, optional
+        Your sample information, when ``group`` is a column there (as in ``qc_report``).
+    on : str, optional
+        With ``samples``: the column that holds the same IDs as ``SampleID``.
+    min_bridges : int
+        Fewer bridge samples than this gives a warning; proteins with fewer usable pairs are
+        flagged in ``.factors``.
+    tolerance : float
+        A protein whose shift is larger than this (NPX) counts as still shifted.
+    show_ids : bool
+        List sample IDs.
+    verbose : bool
+        Print the report.
 
-    Returns a ``BridgeCheck``: the summary lines, plus the tables ``differences`` (per bridging
-    sample, protein and plate), ``proteins``, ``samples``, ``factors`` (per plate and protein:
-    the ``adjustment`` that ``bridge_plates`` adds, ``bridges`` used, ``spread``,
-    ``few_bridges``) and, with ``group``, ``by_group``.
+    Returns
+    -------
+    BridgeCheck
+        The report lines and the tables behind them.
+
+    Raises
+    ------
+    ValueError
+        No NPX column; only one plate; or ``reference`` is not one of the plates.
+    KeyError
+        ``batch`` or ``group`` is not a column.
+
+    See Also
+    --------
+    - [`bridge_plates`][signatomics.olink.bridge_plates] : apply the shift
+    - [`plot_bridge_shift`][signatomics.olink.plot_bridge_shift] : the shift per protein
+    - [`plot_bridge_pca`][signatomics.olink.plot_bridge_pca] : an independent check
+
+    Examples
+    --------
+    ```python
+    clean = so.apply_qc(so.read_npx([so.example_npx_file(plate=1), so.example_npx_file(plate=2)]))
+    chk = so.bridge_check(clean, group="group",
+                          samples=so.example_sample_file(), on="sample_id")
+    chk.factors.sort_values("adjustment").head()
+    ```
     """
     from .qc import _with_groups
     npx = _with_groups(npx, samples, on)
@@ -186,7 +258,7 @@ def bridge_check(npx: pd.DataFrame, *, batch: str = "PlateID", reference=None, g
     chk = BridgeCheck(differences=d)
     chk.lines.append(f"reference: {ref}")
     if d.empty:
-        chk.lines.append("WARNING no bridging samples found: no sample is measured on the reference "
+        chk.lines.append("WARNING no bridge samples found: no sample is measured on the reference "
                          "and on another plate (check that the sample IDs are written the same way)")
         if verbose:
             print(chk)
@@ -269,9 +341,9 @@ def _bridge_factors(npx: pd.DataFrame, d: pd.DataFrame, *, batch: str, min_bridg
     """The shift per protein and plate, from the bridging-sample differences ``d``.
 
     For every protein and every plate other than the reference:
-    ``adjustment = -median(NPX on the plate - NPX on the reference)`` over the bridging samples.
+    ``adjustment = -median(NPX on the plate - NPX on the reference)`` over the bridge samples.
     Adding it to the plate's NPX puts that plate on the reference scale. The median is used (not
-    the mean) so that one odd bridging sample cannot pull the shift.
+    the mean) so that one odd bridge sample cannot pull the shift.
 
     Returns one row per plate and protein: ``plate``, ``reference``, protein columns,
     ``adjustment`` (NPX to add), ``bridges`` (pairs used) and ``spread`` (IQR of the
@@ -307,24 +379,63 @@ def bridge_plates(npx: pd.DataFrame, *, factors: pd.DataFrame | None = None, bat
                   reference=None, bridges=None, exclude_warnings: bool = True,
                   exclude_below_lod: bool = False, min_bridges: int = 8,
                   verbose: bool = True) -> pd.DataFrame:
-    """Put every plate on the scale of the reference plate, using the bridging samples.
+    """Put every plate on the scale of the reference plate.
 
-    The adjustment per protein and plate (the median shift of the bridging samples, as in
-    ``bridge_check(...).factors``) is added to NPX, and to LOD and MaxLOD as well - so a value
-    that was below the detection limit stays below it. The reference plate is not changed. The
-    original values are kept in ``NPX_unbridged`` (and ``LOD_unbridged``), the adjustment used
-    in ``Bridge_adjustment``.
+    For each protein, the median difference over the bridge samples (plate minus reference) is
+    subtracted from every sample on that plate. NPX is on a log2 scale, so a difference of 1 NPX
+    is a factor 2. Only NPX data can be bridged.
+
+    Read more in [Learn: Bridging](https://signatomics.elenastamatelou.com/learn/bridging/).
 
     Parameters
     ----------
-    npx : table from ``read_npx`` with all plates in one table (best after ``apply_qc``).
-    factors : a factors table to apply, e.g. ``bridge_check(...).factors`` checked or saved
-        earlier; if not given, it is computed here with the arguments below.
-    batch, reference, bridges, exclude_warnings, exclude_below_lod, min_bridges : as in
-        ``bridge_check``.
-    verbose : print the bridging report.
+    npx : DataFrame
+        All plates in one table, best after ``apply_qc``.
+    factors : DataFrame, optional
+        A factors table to apply, e.g. ``bridge_check(...).factors`` checked or saved earlier.
+        Computed here when ``None``.
+    batch : str
+        The column that tells the plates apart, as in [`bridge_check`][signatomics.olink.bridge_check].
+    reference : str, optional
+        The plate that stays as it is. Default: the plate with the most samples.
+    bridges : list, optional
+        The sample IDs to use as bridges, as in [`bridge_check`][signatomics.olink.bridge_check].
+    exclude_warnings : bool
+        Use only bridge samples with QC status PASS.
+    exclude_below_lod : bool
+        Use only pairs where both values are above the LOD.
+    min_bridges : int
+        Proteins with fewer pairs are named in the report.
+    verbose : bool
+        Print the report.
 
-    Returns the bridged table; the report is in ``df.attrs["bridge_report"]``.
+    Returns
+    -------
+    DataFrame
+        The same table, with ``NPX`` and ``LOD``, ``MaxLOD`` shifted by the adjustment (so a value
+        below the LOD stays below it); ``NPX_unbridged`` and ``LOD_unbridged``, the original values;
+        and ``Bridge_adjustment``, the NPX added to the row (0 on the reference plate; empty when the
+        protein had no bridge pair, in which case the value is unchanged and the report warns).
+        The report is in ``df.attrs["bridge_report"]``.
+
+    Raises
+    ------
+    ValueError
+        The table is already bridged (it has a ``Bridge_adjustment`` column: bridge the original
+        table); no ``NPX`` column; only one plate; or ``reference`` is not one of the plates.
+    KeyError
+        ``batch`` is not a column.
+
+    See Also
+    --------
+    - [`bridge_check`][signatomics.olink.bridge_check] : look at the shift first
+    - [`plot_bridge_pca`][signatomics.olink.plot_bridge_pca] : the bridge samples before and after
+
+    Examples
+    --------
+    ```python
+    bridged = so.bridge_plates(clean)
+    ```
     """
     if "Bridge_adjustment" in npx.columns:
         raise ValueError("This table is already bridged (it has a Bridge_adjustment column). "

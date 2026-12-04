@@ -1,0 +1,10 @@
+Bridging check
+  reference  Plate 1
+  Plate 2    +0.51 NPX compared with Plate 1 (median over proteins), from 12 bridge samples
+          per protein         -1.05 to +1.67 NPX
+    [!]   shifted (>0.1 NPX)  83/92 proteins
+          noise               0.47 NPX per protein (typical IQR of the differences)
+    [!]   shift differently   P33
+  'group' among the bridge samples: control: 6/30; case: 6/29
+          overall shift on Plate 2 per group: case +0.56; control +0.53 (largest difference 0.03 NPX)
+    [!]   shift by group (>0.5 NPX): CASP-8, uPA, AXIN1, IL13, IL5, EN-RAGE

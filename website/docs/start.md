@@ -27,7 +27,7 @@ pip install signatomics
 ```python
 import signatomics.olink as so
 
-data = so.read_npx(so.example_file())      # your own file: so.read_npx("my_npx_file.csv")
+data = so.read_npx(so.example_npx_file(plate=1))      # your own file: so.read_npx("my_npx_file.csv")
 ```
 
 <div class="sg-example" markdown>
@@ -47,7 +47,7 @@ data = so.read_npx(so.example_file())      # your own file: so.read_npx("my_npx_
 so.plot_npx_strip(data)
 ```
 
-<figure class="sg-chart" markdown>
+<figure class="sg-chart sg-wide" markdown>
 <div class="sg-plot" data-src="../assets/figures/example_npx_strip.json"><img src="../assets/figures/example_npx_strip.svg" alt="Every NPX value per protein as a dot, with the detection limit as a short crimson line" loading="lazy"></div>
 <figcaption markdown>Each dot is one sample. Crimson line: the detection limit (LOD); hollow dots lie below it. Shaded: more than 75% below.</figcaption>
 </figure>
@@ -79,13 +79,13 @@ clean = so.apply_qc(data)
 `apply_qc` removes the control samples and P20, whose measurement failed. The outlier P07 stays:
 remove an outlier only for a reason, such as a known lab problem ([Quality control](learn/quality-control.md)).
 
-## 5. Add your clinical data
+## 5. Add your sample information
 
 Your sample information is a table of your own: one row per sample, with its group, age, sex or
-other clinical data.
+anything else you know about it.
 
 ```python
-samples = so.example_samples(1)            # your own file: "my_sample_information.xlsx"
+samples = so.example_sample_file()            # your own file: "my_sample_information.xlsx"
 data = so.add_sample_info(clean, samples, on="sample_id")
 ```
 
@@ -98,7 +98,7 @@ data = so.add_sample_info(clean, samples, on="sample_id")
 
 </div>
 
-`on` names the column with the sample IDs. Every sample found its row; P20 was removed in step 4.
+`on` names the column with the sample IDs. Every sample found its row; P20 was removed in step 4, and P41 to P60 are on plate 2, which this tour does not read.
 
 ## 6. Compare groups
 
@@ -121,7 +121,7 @@ plot_volcano(result)
 
 <figure class="sg-chart" markdown>
 <div class="sg-plot" data-src="../assets/figures/start_volcano.json"><img src="../assets/figures/start_volcano.svg" alt="Volcano plot of cases against controls on one plate: two proteins above the dotted FDR line on the right" loading="lazy"></div>
-<figcaption markdown>Each dot is one protein: its difference (right = higher in cases) against how certain it is. Above the dotted line the FDR is below 0.05.</figcaption>
+<figcaption markdown>Each dot is one protein: its difference (right = higher in cases) against how certain it is. On or above the dotted line the FDR is below 0.05.</figcaption>
 </figure>
 
 IL-17C and OSM are higher in cases. Most other proteins lean a little to the right: P07, a control,
@@ -150,11 +150,11 @@ plot_shap(explain_signature(result))
 <figcaption markdown>Each dot is one person. Right of the line: towards case. Colour: protein level, blue low, crimson high.</figcaption>
 </figure>
 
-Two proteins tell cases from controls in people the model has not seen (AUC 0.94).
+Two proteins tell cases from controls in people the model has not seen (AUC 0.96).
 [Find a signature](learn/find-signature.md) explains more.
 
 ## Next
 
 - **[Learn](learn/index.md):** each step in detail, plus bridging, correlation and signature checks.
 - **[Functions](functions/index.md):** every function with all its options.
-- **[Examples](examples/index.md):** the same steps on a real Olink study.
+- **[Case studies](examples/index.md):** the same steps on a real Olink study.

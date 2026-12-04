@@ -156,7 +156,37 @@ def _sample_qc_table(npx: pd.DataFrame, *, sd: float = 3.0) -> pd.DataFrame:
 
 @dataclass
 class QCReport:
-    """Result of ``qc_report``: summary lines plus the tables behind them."""
+    """Result of [`qc_report`][signatomics.olink.qc_report]: the report lines plus the tables behind them.
+
+    It prints as the report, in a terminal and in a notebook.
+
+    Attributes
+    ----------
+    lines : list of str
+        The report lines.
+    summary : str
+        The counts in the title, e.g. ``"40 samples, 92 proteins, 1 plate"``.
+    left_out : list
+        Control samples and control assays that were not checked.
+    measurements : DataFrame
+        One row per measurement: the ID columns, ``values``, ``missing``, ``qc_warning``, and the
+        True/False flags ``empty``, ``warning``, ``repeat`` and ``bridging``.
+    plates : DataFrame
+        One row per plate: ``measurements``, ``warnings``, ``empty``.
+    proteins : DataFrame
+        One row per protein: ``below_lod`` (share 0-1) and ``missing`` (share empty).
+    samples : DataFrame
+        One row per measurement: ``median`` and ``iqr`` of its values over all proteins, the limits
+        ``median_low``, ``median_high``, ``iqr_low``, ``iqr_high``, and ``outlier`` (True/False).
+        The table behind [`plot_sample_qc`][signatomics.olink.plot_sample_qc].
+    group_by_plate : DataFrame or None
+        With ``group``: the number of samples of each group per plate (column
+        ``both/several plates`` for bridge samples).
+    below_lod_by_group : DataFrame or None
+        With ``group``: one row per protein (index ``Assay``), one column per group with the share
+        below the LOD (0-1), and ``difference`` (largest minus smallest share), sorted by
+        ``difference``.
+    """
 
     lines: list[str] = field(default_factory=list)
     summary: str = ""                           # the counts in the title: "40 samples, 92 proteins, 1 plate"
@@ -188,30 +218,78 @@ def _with_groups(npx: pd.DataFrame, samples, on) -> pd.DataFrame:
 def qc_report(npx: pd.DataFrame, *, group: str | None = None, samples=None, on: str | None = None,
               max_below_lod: float = 0.75, outlier_sd: float = 3.0, show_ids: bool = True,
               verbose: bool = True) -> QCReport:
-    """Look at data quality without changing anything.
+    """Look at data quality. Your data stays as it is.
 
-    Checks: control samples and assays, QC status (PASS / WARN / FAIL), empty measurements, samples measured
-    more than once on the same plate (repeats), samples on more than one plate (bridging
-    samples), proteins mostly below the detection limit, sample measurements that look odd
-    (outliers in median or spread over all proteins), and — if ``group`` is given — whether a
-    group is mixed up with plates and whether detectability differs between groups.
+    A measurement is one sample on one plate (and one panel): a sample measured on two plates is
+    two measurements, and the report counts measurements.
+
+    It checks:
+
+    - control samples and control assays (from ``SampleType`` and ``AssayType``; in files without
+      ``SampleType``, sample IDs that look like controls, such as ``NEG CTRL``, get a warning);
+    - rows without a sample ID;
+    - QC status per measurement: PASS, WARN or FAIL (older Target 96 exports: Pass / Warning);
+    - measurements without any value;
+    - samples measured twice on the same plate, and bridge samples (one sample on several plates);
+    - proteins below the LOD in more than ``max_below_lod`` of the measurements;
+    - outliers: measurements whose median or spread over all proteins lies more than
+      ``outlier_sd`` standard deviations from the others.
+
+    With ``group``, it also checks whether a group has no sample on a plate that holds at least 5
+    samples, and which proteins are below the LOD 30 percentage points more often in one group
+    than in another. Measurements without sample information are left out of the group counts.
+
+    Read more in [Learn: Quality control](https://signatomics.elenastamatelou.com/learn/quality-control/).
 
     Parameters
     ----------
-    npx : table from ``read_npx`` (optionally with ``add_sample_info``).
-    group : a column of your sample information, e.g. ``"diabetes"``: adds the group checks (a group
-        missing from a plate; proteins detectable in one group but not another).
-    samples, on : your sample information (a table or a path) and its ID column, when ``group`` is not
-        yet a column of ``npx``. They are only looked up; the table you get back is unchanged.
-    max_below_lod : share (0-1) above which a protein is reported as "mostly below the LOD"
-        (default 0.75). Only reported, as an indication of data quality: the proteins stay in.
-        Olink leaves the cutoff to each study, and low proteins can be good biomarkers.
-    outlier_sd : a measurement whose median or IQR over all proteins is more than this many
-        standard deviations from the others is reported as an outlier (``plot_sample_qc``).
-    show_ids : list sample IDs in the report; ``False`` gives counts only (for sharing).
+    npx : DataFrame
+        Table from [`read_npx`][signatomics.olink.read_npx], optionally with
+        [`add_sample_info`][signatomics.olink.add_sample_info].
+    group : str, optional
+        A column of your sample information, e.g. ``"diabetes"``. Adds the two group checks.
+    samples : path or DataFrame, optional
+        Your sample information, when ``group`` is a column there. It is only looked up: ``npx``
+        stays as it is.
+    on : str, optional
+        With ``samples``: the column that holds the same IDs as ``SampleID``.
+    max_below_lod : float
+        Share (0-1). Proteins below the LOD in more than this share of the measurements are
+        reported. They stay in the data.
+    outlier_sd : float
+        A measurement whose median or IQR over all proteins lies more than this many standard
+        deviations from the mean (per panel) is reported as an outlier.
+    show_ids : bool
+        List sample IDs in the report. ``False`` gives counts only.
+    verbose : bool
+        Print the report.
 
-    Returns a ``QCReport``: the summary lines, plus the tables ``measurements``, ``plates``,
-    ``proteins``, ``samples`` and (with ``group``) ``group_by_plate`` and ``below_lod_by_group``.
+    Returns
+    -------
+    QCReport
+        The report lines and the tables behind them.
+
+    Raises
+    ------
+    KeyError
+        ``group`` is not a column of ``npx``: give ``samples`` and ``on``.
+    ValueError
+        ``samples`` without ``on``.
+
+    See Also
+    --------
+    - [`apply_qc`][signatomics.olink.apply_qc] : remove what the report found
+    - [`plot_sample_qc`][signatomics.olink.plot_sample_qc] : the outlier chart
+    - [`plot_npx_strip`][signatomics.olink.plot_npx_strip] : NPX and LOD per protein
+
+    Examples
+    --------
+    ```python
+    data = so.read_npx([so.example_npx_file(plate=1), so.example_npx_file(plate=2)])                   # both synthetic plates
+    rep = so.qc_report(data, group="group", samples=so.example_sample_file(), on="sample_id")
+    rep.group_by_plate                         # the table behind the group-and-plate check
+    rep.samples[rep.samples["outlier"]]        # the outlier measurements
+    ```
     """
     npx = _with_groups(npx, samples, on)
     value, protein = _value_col(npx), _protein_col(npx)
@@ -349,34 +427,74 @@ def qc_report(npx: pd.DataFrame, *, group: str | None = None, samples=None, on: 
 def apply_qc(npx: pd.DataFrame, *, drop_controls: bool = True, drop_fail: bool = True,
              drop_warnings: bool = False,
              drop_empty: bool = True, max_below_lod: float | None = None,
-             repeats: str = "prefer_pass_then_last", drop_samples=None,
+             repeats: str = "prefer_pass_then_last", drop_samples=None, drop_proteins=None,
              show_ids: bool = True, verbose: bool = True) -> pd.DataFrame:
-    """Remove low-quality data — every choice visible, everything removed reported.
+    """Remove low-quality data. Every choice is an argument, and every removal is reported.
+
+    The steps run in this order: controls, your samples, empty measurements, FAIL, WARN (if asked),
+    samples measured twice on one plate, proteins. Bridge samples are never removed as
+    duplicates: the same sample on different plates is what bridging needs.
+
+    Read more in [Learn: Quality control](https://signatomics.elenastamatelou.com/learn/quality-control/).
 
     Parameters
     ----------
-    drop_controls : remove control samples (``SampleType`` other than SAMPLE: negative, plate
-        and sample controls) and control assays (``AssayType`` other than protein).
-    drop_fail : remove measurements with QC status FAIL (default True).
-    drop_warnings : also remove measurements with QC status WARN (default False: kept, and
-        counted in ``qc_report``).
-    drop_empty : remove measurements without any values.
-    max_below_lod : remove proteins below the detection limit in more than this share of the
-        measurements (0-1). Default ``None``: keep all proteins - a protein below LOD in one
-        group but not in another can be informative, and uninformative proteins do not come out
-        of the biomarker search anyway. Look at ``qc_report(..., group=...)`` first.
-    repeats : what to do with a sample measured more than once on the same plate:
-        ``"prefer_pass_then_last"`` (default: keep a passed measurement, and of those the last —
-        usually the rerun), ``"first"``, ``"last"`` or ``"keep_all"``.
-        Bridging samples (same sample on *different* plates) are always kept: they are needed
-        to line up the plates.
-    drop_samples : sample IDs to remove that you found yourself (e.g. an outlier in
-        ``plot_sample_qc`` or ``bridge_check``). A list removes every measurement of those
-        samples; a dict ``{sample ID: PlateID}`` removes only the measurement on that plate.
-        IDs are compared after tidying, as in ``add_sample_info`` ("308 BIS" == "308_bis").
-    show_ids : list sample IDs in the report; ``False`` gives counts only (for sharing).
+    npx : DataFrame
+        Table from [`read_npx`][signatomics.olink.read_npx] or
+        [`add_sample_info`][signatomics.olink.add_sample_info].
+    drop_controls : bool
+        Remove control samples (``SampleType`` other than SAMPLE: negative, plate and sample
+        controls) and control assays (``AssayType`` other than protein).
+    drop_fail : bool
+        Remove measurements with QC status FAIL.
+    drop_warnings : bool
+        Also remove measurements with QC status WARN. By default they are kept, and counted in
+        [`qc_report`][signatomics.olink.qc_report].
+    drop_empty : bool
+        Remove measurements without any value.
+    max_below_lod : float, optional
+        Share (0-1). Remove proteins below the LOD in more than this share of the measurements.
+        ``None`` keeps all proteins.
+    repeats : str
+        For a sample measured more than once on the same plate. ``"prefer_pass_then_last"``
+        keeps a passed measurement, and of those the last one (usually the rerun). Other
+        options: ``"first"``, ``"last"``, ``"keep_all"``.
+    drop_samples : list or dict, optional
+        Samples you decided to remove, e.g. an outlier from ``qc_report``. A list removes every
+        measurement of those samples; a dict ``{sample ID: PlateID}`` removes only the
+        measurement on that plate. IDs are compared after tidying, as in ``add_sample_info``
+        (``"308 BIS"`` equals ``"308_bis"``).
+    drop_proteins : list, optional
+        Proteins you decided to remove, by name (``Assay``) or ``OlinkID``, e.g.
+        ``["IL2", "OID00474"]``. A name that is not found is reported.
+    show_ids : bool
+        List sample IDs in the report.
+    verbose : bool
+        Print the report.
 
-    Returns the cleaned table; the list of removals is in ``df.attrs["qc_applied"]``.
+    Returns
+    -------
+    DataFrame
+        The cleaned table, with the same columns. The list of removals is in
+        ``df.attrs["qc_applied"]``.
+
+    Raises
+    ------
+    ValueError
+        An unknown ``repeats`` rule.
+
+    See Also
+    --------
+    - [`qc_report`][signatomics.olink.qc_report] : look before you remove
+    - [`bridge_check`][signatomics.olink.bridge_check] : the next step when there are several plates
+
+    Examples
+    --------
+    ```python
+    clean = so.apply_qc(data)
+    clean = so.apply_qc(data, drop_warnings=True)    # sensitivity check: without WARN measurements
+    clean = so.apply_qc(data, drop_samples=["P07"])  # remove an outlier you checked
+    ```
     """
     value, protein = _value_col(npx), _protein_col(npx)
     keys = _measurement_keys(npx)
@@ -460,6 +578,23 @@ def apply_qc(npx: pd.DataFrame, *, drop_controls: bool = True, drop_fail: bool =
             df = df[~df[protein].isin(gone)]
             done.append(f"removed {len(gone)} protein{'s' if len(gone) != 1 else ''} below the LOD in more than "
                         f"{max_below_lod:.0%} of measurements: {', '.join(map(str, names))}")
+
+    if drop_proteins is not None:
+        wanted = {str(x) for x in ([drop_proteins] if isinstance(drop_proteins, str) else drop_proteins)}
+        cols = [c for c in ("Assay", "OlinkID", protein) if c in df.columns]
+        hit = pd.Series(False, index=df.index)
+        for c in cols:
+            hit |= df[c].astype(str).isin(wanted)
+        found = {str(x) for c in cols for x in df.loc[hit, c].astype(str).unique()} & wanted
+        label = "Assay" if "Assay" in df.columns else protein
+        names = sorted(df.loc[hit, label].astype(str).unique())
+        if names:
+            df = df[~hit]
+            done.append(f"removed {len(names)} protein{'s' if len(names) != 1 else ''} "
+                        f"(your choice, drop_proteins): {', '.join(names)}")
+        missing = sorted(wanted - found)
+        if missing:
+            done.append(f"[!] drop_proteins: not found: {', '.join(missing)}")
 
     kept = df.groupby(keys, dropna=False).ngroups
     n_ids = df["SampleID"].nunique()

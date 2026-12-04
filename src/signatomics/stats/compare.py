@@ -1,22 +1,7 @@
 """Compare groups, protein by protein: two groups, three or more, or groups in a natural order.
 
-The test is chosen up front, the same for every protein, so all results are comparable:
-
-- ``test="welch"`` (default): Welch's t-test for two groups, Welch's ANOVA for three or more.
-  NPX is on a log2 scale, so the difference in mean NPX is the log2 fold change. Welch's tests
-  allow each group its own spread, which keeps the error rate right when groups differ in size
-  and spread.
-- ``test="mann-whitney"``: Mann-Whitney U for two groups, Kruskal-Wallis for three or more. The
-  difference reported is the Hodges-Lehmann shift (the median of all differences between a
-  person of one group and a person of the other).
-
-With ``ordered=True`` (e.g. normal glucose, prediabetes, diabetes) one trend test replaces the
-omnibus test: a straight line through the groups with robust (HC3) standard errors for Welch,
-the Jonckheere-Terpstra test for Mann-Whitney.
-
-The FDR (Benjamini-Hochberg) runs over all tested proteins. With three or more groups, every
-pair of groups is also compared; those p-values are Holm-adjusted within each protein and are
-meant to be read for the proteins whose omnibus (or trend) FDR is below ``alpha``.
+The details are in the function docstrings.
+Why and how: https://signatomics.elenastamatelou.com/learn/compare-groups/
 """
 
 from __future__ import annotations
@@ -164,46 +149,83 @@ def compare_groups(table: pd.DataFrame, group: str, *, test: str = "welch", refe
                    ordered: bool = False, order=None, proteins=None, covariates=None,
                    below_lod: pd.DataFrame | None = None, alpha: float = 0.05,
                    level: float = 0.95, verbose: bool = True) -> StatsResult:
-    """Compare NPX between groups, protein by protein, with an FDR over all tested proteins.
+    """Compare NPX between groups, protein by protein.
+
+    Every protein gets the same test, chosen up front, with an effect size, its interval and an
+    FDR (Benjamini-Hochberg) over all tested proteins.
+
+    Read more in [Learn: Compare groups](https://signatomics.elenastamatelou.com/learn/compare-groups/).
 
     Parameters
     ----------
-    table : the analysis table from ``to_wide`` (one row per sample, one column per protein,
-        your sample information included), or any table with ``proteins=`` given.
-    group : the column that holds the groups, e.g. ``"diabetes"``. Samples without a group are
-        left out and counted in the report.
-    test : ``"welch"`` (default) or ``"mann-whitney"``; see the module text. The same test is
-        used for every protein.
-    reference : required: the group the others are compared with, e.g. ``"control"``. Every
-        difference is "other group minus reference", so the reference sets the sign of every
-        result. With three or more groups, pairs without the reference follow ``order`` (the
-        earlier group is subtracted), else alphabetical order.
-    ordered : the groups have a natural order: test for a trend over them (needs ``order`` or an
-        ordered categorical column).
-    order : the groups in their order, for ``ordered=True``, e.g.
+    table : DataFrame
+        The analysis table from ``to_wide``, or any table with ``proteins`` given.
+    group : str
+        The column with the groups, e.g. ``"diabetes"``. Samples without a group are left out and
+        counted.
+    test : str
+        ``"welch"``: Welch's t-test (two groups) or Welch's ANOVA (three or more).
+        ``"mann-whitney"``: Mann-Whitney U or Kruskal-Wallis.
+    reference : str
+        The group the others are compared with, e.g. ``"control"``. Every difference is "other
+        group minus reference". With three or more groups, pairs without the reference subtract the
+        earlier group (in ``order``, else alphabetical).
+    ordered : bool
+        The groups have a natural order: one trend test (a line with robust HC3 errors for Welch;
+        Jonckheere-Terpstra for Mann-Whitney).
+    order : list, optional
+        The groups in their order, for ``ordered=True``, e.g.
         ``["normal", "prediabetes", "diabetes"]``.
-    proteins : the protein columns; default ``table.attrs["proteins"]`` from ``to_wide``.
-    covariates : columns to adjust for, e.g. ``["age", "sex", "bmi"]``. Every protein is fitted
-        with the same model, ``NPX ~ group + covariates``, and robust (HC3) standard errors; no
-        covariate is chosen by its p-value. Text columns become one indicator per level. Samples
-        with a missing covariate are left out and counted. Only for ``test="welch"``. Run the
-        comparison with and without covariates and put the two volcano plots side by side with
-        ``plot_volcano_pair``.
-    below_lod : the table from ``to_wide(npx, values="below_lod")``; adds the share of values
-        below the detection limit per group (a protein can differ by being detectable in one
-        group only).
-    alpha : the FDR level used in the report (default 0.05).
-    level : confidence level of the intervals (default 0.95).
-    verbose : print the report.
+    proteins : list of str, optional
+        The protein columns. Default: from ``to_wide``.
+    covariates : list of str, optional
+        Columns to adjust for, e.g. ``["age", "sex", "bmi"]``. Every protein is fitted with the
+        same model, ``NPX ~ group + covariates``, with robust (HC3) errors. Text columns become one
+        indicator per level. Samples with a missing covariate are left out and counted. Only with
+        ``test="welch"``.
+    below_lod : DataFrame, optional
+        ``to_wide(..., values="below_lod")``: adds the share below the LOD per group.
+    alpha : float
+        The FDR level used in the report.
+    level : float
+        The level of the intervals.
+    verbose : bool
+        Print the report.
 
-    Returns a ``StatsResult`` with the summary ``lines`` and the tables ``table`` (one row per
-    protein, sorted by p), ``pairwise`` (three or more groups: one row per protein and pair) and
-    ``not_tested`` (proteins left out, with the reason).
+    Returns
+    -------
+    StatsResult
+        ``.table`` per protein: ``n_`` and ``mean_`` per group (``median_`` for Mann-Whitney).
+        Two groups: ``difference`` (in NPX, the log2 fold change; the Hodges-Lehmann shift for
+        Mann-Whitney) with ``ci_low`` / ``ci_high``. Three or more groups: ``statistic``. An ordered
+        trend: ``slope`` with its interval. Then ``p`` and ``fdr``. With ``covariates``, the effect
+        is the group effect with the covariates held fixed (three or more groups: a robust Wald
+        F-test, and adjusted pairs in ``.pairwise``); the report warns when fewer than 10 samples
+        remain per model term.
 
-    Two groups, per protein: ``n_<group>``, ``mean_<group>`` (``median_<group>`` for
-    Mann-Whitney), ``difference`` with ``ci_low`` / ``ci_high``, ``p`` and ``fdr``. Three or more
-    groups: ``n_`` and ``mean_`` per group, ``statistic``, ``p`` and ``fdr`` of the omnibus or
-    trend test; for a Welch trend also the ``slope`` (NPX per group step) with its interval.
+    Raises
+    ------
+    ValueError
+        Fewer than two groups; a group with fewer than 2 samples; no ``reference``; an unknown
+        ``test``; ``ordered=True`` without an order; or ``covariates`` with
+        ``test="mann-whitney"``.
+    KeyError
+        ``group`` or a covariate is not a column of the table.
+
+    See Also
+    --------
+    - [`plot_volcano`][signatomics.stats.plot_volcano] : draw the result
+    - [`correlate`][signatomics.stats.correlate] : a number instead of groups
+    - [`plot_proteins`][signatomics.eda.plot_proteins] : the levels of single proteins
+
+    Examples
+    --------
+    ```python
+    from signatomics.stats import compare_groups
+    result = compare_groups(table, "group", reference="control")
+    adjusted = compare_groups(table, "group", reference="control",
+                              covariates=["age", "sex"])
+    ```
     """
     if test not in TESTS:
         raise ValueError(f"test must be one of: {', '.join(TESTS)}")

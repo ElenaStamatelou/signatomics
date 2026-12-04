@@ -1,0 +1,4 @@
+Quality control applied
+  removed  16 control samples: 6 NEGATIVE_CONTROL, 6 PLATE_CONTROL, 4 SAMPLE_CONTROL
+  removed  1 measurement (QC status FAIL): P20
+  kept     71 measurements of 59 samples, 92 proteins

@@ -1,18 +1,7 @@
 """explain_signature: SHAP values for a signature, on the people each fold left out.
 
-A SHAP value says how much one protein moved one person's prediction, away from the average
-prediction. Positive values push towards the outcome, negative values away from it. The values of
-one person add up to their prediction minus the average prediction.
-
-The folds of ``find_signature`` are rerun with the same settings. In every fold the model is fitted
-on the training people and explained on the people left out, so the values describe predictions
-for people the model has not seen. Each person is left out once per repeat; their values are the
-mean over the repeats. A protein that a fold did not choose has the value 0 in that fold.
-
-- regression (logistic or ridge): exact SHAP values of a linear model, coefficient x (standardised
-  value - training mean), on the log-odds scale (binary, multiclass) or the outcome scale (number);
-- random forest: TreeSHAP (Lundberg et al. 2018/2020, path-dependent), on the probability scale
-  (binary, multiclass) or the outcome scale (number). Exact for each tree; the forest is their mean.
+The details are in the function docstrings.
+Why and how: https://signatomics.elenastamatelou.com/learn/find-signature/
 """
 
 from __future__ import annotations
@@ -30,16 +19,21 @@ from .find import SignatureResult
 
 @dataclass
 class ShapResult:
-    """Result of ``explain_signature``.
+    """Result of [`explain_signature`][signatomics.signature.explain_signature]. It prints as the report.
 
-    ``values``      one row per person, one column per feature (proteins, then covariates): the
-                    SHAP value, mean over the repeats
-    ``data``        the same shape: the person's value of each feature (NPX, or the covariate)
-    ``importance``  one row per feature: ``mean_abs_shap`` (the mean size of its values),
-                    ``chosen`` (share of folds whose model held it), ``kind`` (protein / covariate),
-                    ``in_signature``; sorted by ``mean_abs_shap``
-    ``base_value``  the average prediction (mean over the folds), on the same scale
-    ``scale``       the scale of the values, e.g. "log-odds of case"
+    Attributes
+    ----------
+    values : DataFrame
+        One row per person, one column per protein (then covariates): the SHAP value.
+    data : DataFrame
+        The same shape: the person's NPX value (or covariate value).
+    importance : DataFrame
+        One row per protein or covariate: ``mean_abs_shap``, ``chosen`` (share of folds), ``kind``,
+        ``in_signature``; sorted by ``mean_abs_shap``.
+    base_value : float
+        The average prediction, on the same scale.
+    scale : str
+        The scale of the values, e.g. ``"log-odds of case"``.
     """
 
     title: str = "SHAP values"
@@ -171,17 +165,55 @@ def _linear_shap(est, Xtr: np.ndarray, Xte: np.ndarray, task: str, k: int) -> tu
 # ------------------------------------------------------------------ the function
 def explain_signature(result: SignatureResult, *, model: str = "regression", target=None,
                       verbose: bool = True) -> ShapResult:
-    """SHAP values for the signature: how much each protein moves each person's prediction.
+    """SHAP values: how much each protein moved each person's prediction.
+
+    The folds of ``find_signature`` are rerun. In every fold the model is fitted on the training
+    people and explained on the people left out, so every value describes a prediction for a person
+    the model had not seen. Each person is left out once per repeat; the values are the mean over
+    the repeats. A protein that a fold did not choose counts as 0 in that fold. The values of one
+    person add up to their prediction minus the average prediction (``base_value``).
+
+    - regression: exact SHAP values of the linear model (coefficient times the standardised value minus its
+      training mean), on
+      the log-odds scale (binary, multiclass) or in the outcome's unit (a number);
+    - random forest: TreeSHAP (path-dependent; Lundberg et al. 2020), on the probability scale (binary, multiclass) or in
+      the outcome's unit. It takes longer: about 20 seconds on the example (regression: 5).
+
+    Read more in [Learn: Find a signature](https://signatomics.elenastamatelou.com/learn/find-signature/).
 
     Parameters
     ----------
-    result : the result of ``find_signature``.
-    model : ``"regression"`` (default) or ``"random_forest"``; must be one of the models
-        ``find_signature`` ran.
-    target : multiclass only: the class to explain (default the last class).
-    verbose : print the report.
+    result : SignatureResult
+        The result of ``find_signature``.
+    model : str
+        ``"regression"`` or ``"random_forest"``: one of the models ``find_signature`` ran.
+    target : str, optional
+        Multiclass only: the class to explain. Default: the last class.
+    verbose : bool
+        Print the report.
 
-    Returns a ``ShapResult``. Draw it with ``plot_shap``.
+    Returns
+    -------
+    ShapResult
+        The SHAP values and the tables behind them.
+
+    Raises
+    ------
+    ValueError
+        A model that ``find_signature`` did not run, or a ``target`` that is not a class.
+
+    See Also
+    --------
+    - [`plot_shap`][signatomics.signature.plot_shap] : draw the result
+    - [`find_signature`][signatomics.signature.find_signature] : the result to explain
+
+    Examples
+    --------
+    ```python
+    from signatomics.signature import explain_signature, plot_shap
+    shap = explain_signature(result)
+    plot_shap(shap)
+    ```
     """
     i = result._inputs
     if not i:

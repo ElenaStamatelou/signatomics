@@ -28,7 +28,7 @@ def test_olink_public_functions_one_per_step():
         "bridge_check", "bridge_plates",
         "plot_bridge_shift", "plot_bridge_bland_altman", "plot_bridge_scatter", "plot_bridge_pca",
         "to_wide",
-        "example_file", "example_data", "example_samples",
+        "example_npx_file", "example_sample_file",
         "QCReport", "BridgeCheck",
     }
     for name in signatomics.olink.__all__:

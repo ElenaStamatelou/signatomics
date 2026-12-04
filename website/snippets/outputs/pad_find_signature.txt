@@ -5,13 +5,12 @@ Biomarker signature: diabetes = T2DM
   selection                lasso, inside each training fold
   covariates               sex (in every model, never dropped)
   performance              AUC (95% interval)
-    logistic regression                     0.65   0.56 to 0.74
-    random forest                           0.62   0.52 to 0.73
+    logistic regression                     0.65   0.55 to 0.75
+    random forest                           0.62   0.52 to 0.72
     logistic regression (covariates only)   0.68   0.61 to 0.74
     random forest (covariates only)         0.68   0.61 to 0.74
-  signature (>=50% folds)  5 proteins
-    Flt3L   88%
+  signature (>=50% folds)  4 proteins
     IL8     88%
+    Flt3L   84%
     CDCP1   64%
-    TWEAK   60%
-    HGF     52%
+    TWEAK   52%

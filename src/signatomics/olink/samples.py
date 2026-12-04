@@ -32,25 +32,59 @@ def _examples(ids, n=10) -> str:
 
 def add_sample_info(npx: pd.DataFrame, samples, *, on: str, npx_on: str = "SampleID",
                     verbose: bool = True) -> pd.DataFrame:
-    """Add the columns of a sample list (e.g. diabetes status, age, sex) to Olink data.
+    """Add the columns of your sample information to the NPX data, and report every ID without a match.
+
+    Sample information is your table with one row per sample: group, age, sex, clinical data, lab
+    values. IDs are tidied on both sides before matching: spaces at the ends are removed, and
+    capitals, spaces, underscores and hyphens are treated the same, so ``"308 BIS"``, ``"308_bis"``
+    and ``"308-BIS"`` all become ``"308_BIS"``. Leading zeros are kept (``"058"`` stays ``"058"``).
+    ``apply_qc`` and the bridging functions match IDs the same way.
+
+    Read more in [Learn: Sample information](https://signatomics.elenastamatelou.com/learn/sample-metadata/).
 
     Parameters
     ----------
-    npx : table from ``read_npx``.
-    samples : the sample list — a table, or a path to a csv / Excel file.
-    on : the column in the sample list that holds the same IDs as the protein file
-         (e.g. ``"FIF ID"``).
-    npx_on : the ID column in the protein data (default ``"SampleID"``).
-    verbose : print the matching report.
+    npx : DataFrame
+        Table from [`read_npx`][signatomics.olink.read_npx].
+    samples : DataFrame or path
+        Your sample information (a table, or a ``.csv`` / ``.xlsx`` file), one row per sample.
+    on : str
+        The column in your sample information that holds the same IDs as the NPX data, e.g.
+        ``"FIF ID"``.
+    npx_on : str
+        The ID column in the NPX data.
+    verbose : bool
+        Print the matching report.
 
-    IDs are tidied on both sides before matching (spaces at the ends are removed; spaces,
-    underscores, hyphens and capitals do not matter, so ``"308 BIS"`` matches ``"308_bis"``;
-    leading zeros are kept), the original IDs are kept, and the tidy ID is added as
-    column ``sample``. Sample-list columns whose name already exists in the protein data get the
-    ending ``_samplelist``. Protein rows without a match are kept, with empty sample information.
+    Returns
+    -------
+    DataFrame
+        The NPX table with every column of your sample information added, and a column ``sample``
+        with the tidy ID. NPX rows without a match are kept, with empty sample information. A column
+        whose name is already in the NPX data gets the ending ``_samplelist`` (e.g.
+        ``PlateID_samplelist``). The matching report is in ``df.attrs["sample_report"]``: how many
+        samples matched (and how many only after tidying), control samples without sample
+        information, IDs only in the NPX data (marked WARNING), and IDs only in your sample
+        information.
 
-    Returns the protein data with the sample columns added; the matching report is in
-    ``df.attrs["sample_report"]``.
+    Raises
+    ------
+    KeyError
+        ``on`` is not a column of your sample information, or ``npx_on`` not a column of ``npx``.
+    ValueError
+        Your sample information holds the same ID twice (after tidying).
+
+    See Also
+    --------
+    - [`example_sample_file`][signatomics.olink.example_sample_file] : the sample information of the example
+    - [`to_wide`][signatomics.olink.to_wide] : the analysis table, the next step
+
+    Examples
+    --------
+    ```python
+    plates = so.read_npx([so.example_npx_file(plate=1), so.example_npx_file(plate=2)])                 # both synthetic plates
+    data = so.add_sample_info(plates, so.example_sample_file(), on="sample_id")
+    ```
     """
     info = _read_sample_list(samples)
     info.columns = [str(c).strip() for c in info.columns]

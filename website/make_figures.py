@@ -26,6 +26,7 @@ import numpy as np
 import pandas as pd
 
 import signatomics.olink as so
+from signatomics.eda import plot_pca, plot_proteins
 from signatomics.stats import compare_groups, correlate, plot_volcano, plot_volcano_pair
 from signatomics.signature import (explain_signature, find_signature, learning_curve, plot_contributions,
                                    plot_curve, plot_selection_frequency, plot_shap,
@@ -37,8 +38,7 @@ OUT = ROOT / "website" / "docs" / "assets" / "figures"
 DOWNLOADS = ROOT / "website" / "docs" / "assets" / "data"
 
 
-# the lessons' quality-control decision: P07 is broken; P33 only on Plate 2
-EXAMPLE_DROPS = {"P07": "Plate 1", "P33": "Plate 2"}
+# the lessons keep every sample: outliers are looked at, not removed (Elena, 23 Nov 2026)
 
 
 def _round(x, digits=3):
@@ -86,12 +86,23 @@ def _picture(fig, path, tries=3, limit=120):
 def for_website(fig):
     """The website shows charts under a page heading and a caption: no title or subtitle inside the
     chart (Elena, 17 Nov 2026); the legend moves up to the top edge."""
+    # panel titles on two lines (protein + FDR) need more room under the legend
+    two_line = any("<br>" in (a.text or "") for a in fig.layout.annotations)
     fig.update_layout(title=None, legend=dict(yref="container", y=0.99, yanchor="top"),
-                      margin=dict(t=56))
+                      margin=dict(t=84 if two_line else 56))
     return fig
 
 
+# trace types in the Plotly build the website loads (charts.js: plotly.js-cartesian); any other
+# type would silently be drawn as a scatter there
+WEB_TRACES = {"scatter", "bar", "box", "violin", "heatmap", "histogram", "histogram2d",
+              "histogram2dcontour", "contour", "image", "pie", "scatterternary"}
+
+
 def save(name, fig, static=True, web=True):
+    unknown = {t.type for t in fig.data} - WEB_TRACES
+    if unknown:
+        raise ValueError(f"{name}: trace types {unknown} are not in the website's Plotly build")
     if web:
         fig = for_website(fig)
     if static:
@@ -108,44 +119,54 @@ def main():
     write_downloads()
 
     # --- the built-in example (made-up): used in Start and the guides ---
-    plate1 = so.read_npx(so.example_file(1), verbose=False)
-    both = pd.concat([plate1, so.read_npx(so.example_file(2), verbose=False)], ignore_index=True)
+    plate1 = so.read_npx(so.example_npx_file(plate=1), verbose=False)
+    both = so.read_npx([so.example_npx_file(plate=1), so.example_npx_file(plate=2)], verbose=False)
     both_clean = so.apply_qc(both, verbose=False)
     save("example_sample_qc", so.plot_sample_qc(plate1))
     save("example_npx_strip", so.plot_npx_strip(plate1))
     # Start: one plate, outliers kept (only looked at), to a volcano plot and a signature with SHAP
-    s1 = so.example_samples(1)
+    s1 = so.example_sample_file()
     start_table = so.to_wide(so.add_sample_info(so.apply_qc(plate1, verbose=False), s1,
                                                 on="sample_id", verbose=False), verbose=False)
     save("start_volcano", plot_volcano(compare_groups(start_table, "group", reference="control", verbose=False)))
     start_sig = find_signature(start_table, "group", positive="case", verbose=False)
     save("start_shap", plot_shap(explain_signature(start_sig, verbose=False)))
-    save("example_npx_strip_groups", so.plot_npx_strip(plate1, group="group", samples=so.example_samples(),
+    save("example_npx_strip_groups", so.plot_npx_strip(plate1, group="group", samples=so.example_sample_file(),
                                                        on="sample_id"))
-    save("example_bridge_bland_altman", so.plot_bridge_bland_altman(both_clean))
+    # Functions pages: synthetic data only (Elena, 3 Dec 2026)
+    samples = dict(samples=so.example_sample_file(), on="sample_id")
+    save("example_group_by_plate", so.plot_group_by_plate(both, "group", **samples))
+    save("example_below_lod_by_group", so.plot_below_lod(both, group="group", **samples))
+    save("example_bridge_shift", so.plot_bridge_shift(both_clean))
+    save("example_bridge_bland_altman", so.plot_bridge_bland_altman(
+        both_clean, so.bridge_plates(both_clean, verbose=False)))
     save("example_bridge_scatter", so.plot_bridge_scatter(both_clean, ["IL6", "CCL4", "HGF"]))
     save("example_bridge_pca", so.plot_bridge_pca(both_clean, so.bridge_plates(both_clean, verbose=False)))
 
-    # statistical analysis on the analysis table: the lessons remove P07 and P33 (Plate 2 only)
-    # in quality control; the "outliers" chart shows what happens when they stay
+    # the lessons' analysis table: every sample kept, the outliers P07 and P33 included
     table = example_table()
-    clean_table = example_table(EXAMPLE_DROPS)
-    save("example_volcano_outliers", plot_volcano(compare_groups(table, "group", reference="control",
-                                                                 verbose=False)))
-    unadjusted = compare_groups(clean_table, "group", reference="control", verbose=False)
+    unadjusted = compare_groups(table, "group", reference="control", verbose=False)
+    # exploration: the PCA of all samples, then a view without the two outliers (data unchanged)
+    save("example_pca", plot_pca(table, "group"))
+    save("example_pca_view", plot_pca(table.drop(index=["P07", "P33"]), "group", loadings=5))
+    save("example_pca_loadings", plot_pca(table, "sex", loadings=4))
+    save("example_proteins_split", plot_proteins(table, "group", unadjusted, reference="control"))
+    save("example_proteins_box", plot_proteins(table, "group", unadjusted, kind="box",
+                                               reference="control"))
+    save("example_proteins_violin", plot_proteins(table, "group", ["IL-17C", "OSM", "IL6"],
+                                                  kind="violin", reference="control"))
     save("example_volcano", plot_volcano(unadjusted))
     save("example_volcano_pair", plot_volcano_pair(
-        unadjusted, compare_groups(clean_table, "group", reference="control",
+        unadjusted, compare_groups(table, "group", reference="control",
                                    covariates=["age", "sex"], verbose=False)))
-    save("example_volcano_age", plot_volcano(correlate(clean_table, "age", verbose=False)))
-    signature_figures(clean_table, "group", "case", prefix="example_")
+    save("example_volcano_age", plot_volcano(correlate(table, "age", verbose=False)))
+    signature_figures(table, "group", "case", prefix="example_")
     if "--example-only" in sys.argv:
         return
 
     # --- PAD000040 (public, CC0): the full example and the reference ---
-    plates = pd.concat([so.read_npx(DATA / "inflam_NASH_dt1.raw.csv", verbose=False),
-                        so.read_npx(DATA / "inflam_PRA_dt2.raw.csv", verbose=False)],
-                       ignore_index=True)
+    plates = so.read_npx([DATA / "inflam_NASH_dt1.raw.csv", DATA / "inflam_PRA_dt2.raw.csv"],
+                         verbose=False)
     manifest = dict(samples=DATA / "2025.05.08_sample_manifest.xlsx", on="FIF ID")
     report = so.qc_report(plates, group="diabetes", **manifest, verbose=False)
     clean = so.apply_qc(plates, verbose=False)
@@ -166,23 +187,24 @@ def main():
     save("npx_strip", so.plot_npx_strip(data, group="diabetes",
                                         proteins=list(report.below_lod_by_group.index[:6])))
     save("bridge_shift", so.plot_bridge_shift(clean[clean["OlinkID"].isin(set(pick))]))
-    save("bridge_bland_altman", so.plot_bridge_bland_altman(clean))
+    save("bridge_bland_altman", so.plot_bridge_bland_altman(clean, bridged))
     save("bridge_scatter", so.plot_bridge_scatter(clean, scatter_proteins))
     save("bridge_pca", so.plot_bridge_pca(clean, bridged))
     print("scatter proteins:", scatter_proteins)
-    stats_figures(plates, manifest)
+    stats_figures(data)
 
 
-def stats_figures(plates, manifest):
-    """The statistics charts of the PAD000040 example (sample 249 removed, plates bridged)."""
-    data = so.add_sample_info(plates, manifest["samples"], on=manifest["on"], verbose=False)
-    clean = so.apply_qc(data, drop_samples={"249": "Inflammation PRAESIIDIUM Giraudi 04_03_2025"},
-                        show_ids=False, verbose=False)
-    table = so.to_wide(so.bridge_plates(clean, verbose=False), verbose=False)
+def stats_figures(data):
+    """The exploration and statistics charts of the PAD000040 example (every sample kept, bridged)."""
+    table = so.to_wide(data, verbose=False)
+    save("pad_npx_strip", so.plot_npx_strip(data, group="diabetes", per_row=23))
+    save("pad_pca", plot_pca(table, "diabetes"))
+    save("pad_pca_view", plot_pca(table.drop(index=["249"]), "diabetes", loadings=5))
     order = ["No diabetes", "Prediabetes", "T2DM"]
     trend = compare_groups(table, "diabetes", reference="No diabetes", ordered=True, order=order,
                            verbose=False)
     save("volcano_trend", plot_volcano(trend))
+    save("pad_proteins", plot_proteins(table, "diabetes", trend, kind="violin", reference="No diabetes"))
     two = table[table["diabetes"].isin(["No diabetes", "T2DM"])]
     save("volcano_pair", plot_volcano_pair(
         compare_groups(two, "diabetes", reference="No diabetes", verbose=False),
@@ -205,8 +227,8 @@ def signature_figures(table, outcome, positive, *, prefix, covariates=None, chec
 
 def example_table(drop_samples=None):
     """The analysis table of the synthetic example, made step by step as in the lessons."""
-    clean = so.apply_qc(so.example_data(), drop_samples=drop_samples, verbose=False)
-    data = so.add_sample_info(so.bridge_plates(clean, verbose=False), so.example_samples(),
+    clean = so.apply_qc(so.read_npx([so.example_npx_file(plate=1), so.example_npx_file(plate=2)]), drop_samples=drop_samples, verbose=False)
+    data = so.add_sample_info(so.bridge_plates(clean, verbose=False), so.example_sample_file(),
                               on="sample_id", verbose=False)
     return so.to_wide(data, verbose=False)
 
@@ -215,10 +237,10 @@ def write_downloads():
     """The synthetic example data as files to download from the website (Learn > Example data)."""
     DOWNLOADS.mkdir(parents=True, exist_ok=True)
     for plate in (1, 2):
-        shutil.copyfile(so.example_file(plate), DOWNLOADS / f"signatomics_example_plate{plate}.csv")
-    so.example_samples().to_excel(DOWNLOADS / "signatomics_example_samples.xlsx", index=False,
-                                  sheet_name="sample information")
-    table = example_table(EXAMPLE_DROPS)
+        shutil.copyfile(so.example_npx_file(plate), DOWNLOADS / f"signatomics_example_plate{plate}.csv")
+    pd.read_csv(so.example_sample_file()).to_excel(DOWNLOADS / "signatomics_example_samples.xlsx",
+                                                   index=False, sheet_name="sample information")
+    table = example_table()
     table.round(4).to_excel(DOWNLOADS / "signatomics_example_analysis_table.xlsx", index=False,
                             sheet_name="analysis table")
     print("downloads:", ", ".join(sorted(f.name for f in DOWNLOADS.iterdir())))

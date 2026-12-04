@@ -131,7 +131,7 @@ def test_no_bridges_is_reported_not_crashed():
     df = make_data()
     df = df[~df["SampleID"].str.startswith("B")]
     chk = bridge_check(df, verbose=False)
-    assert "no bridging samples" in " ".join(chk.lines)
+    assert "no bridge samples" in " ".join(chk.lines)
     b = bridge_plates(df, verbose=False)
     assert "WARNING not adjusted" in " ".join(b.attrs["bridge_report"])
     assert np.allclose(b["NPX"], df["NPX"])                  # nothing shifted without bridges
@@ -180,6 +180,8 @@ def test_pca_chart_before_after(npx):
     b = bridge_plates(npx, verbose=False)
     fig = plot_bridge_pca(npx, b)
     assert "before bridging" in fig.layout.title.text and "after bridging" in fig.layout.title.text
+    outlines = [t for t in fig.data if str(t.name).endswith("95% of samples")]
+    assert len(outlines) == 4                       # one per plate, in both panels
 
 
 def test_scatter_chart(npx):

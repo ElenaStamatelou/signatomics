@@ -1,0 +1,4 @@
+Sample information added
+        matched on       SampleID (NPX data) = sample_id (your sample information)
+  [ok]  matched          60/60 sample IDs
+        control samples  8 (no sample information)

@@ -15,7 +15,19 @@ from .._report import format_report
 
 @dataclass
 class CheckResult:
-    """Result of a check: summary lines plus a table."""
+    """Result of [`protein_contributions`][signatomics.signature.protein_contributions], [`learning_curve`][signatomics.signature.learning_curve] and [`selection_curve`][signatomics.signature.selection_curve]. It prints as the report.
+
+    Attributes
+    ----------
+    title : str
+        What was checked.
+    lines : list of str
+        The report lines.
+    table : DataFrame
+        The numbers; the columns are listed under each function.
+    metric : str
+        The metric used, e.g. ``"AUC"``.
+    """
 
     title: str = ""
     lines: list = field(default_factory=list)
@@ -57,12 +69,44 @@ def _classes(i):
 def protein_contributions(result: SignatureResult, *, model: str = "regression", verbose: bool = True) -> CheckResult:
     """What each signature protein adds: the panel without it, and the protein on its own.
 
-    The folds are rerun with the signature proteins fixed (the same proteins in every fold). The
-    numbers compare the proteins with each other. Because the panel was found with all people, the
-    full-panel value is higher than the honest estimate in ``result.performance``.
+    The folds are rerun with the signature fixed, so the numbers compare the proteins with each
+    other. They sit above the honest estimate in ``result.performance``.
 
-    Returns a ``CheckResult``; ``.table`` has one row per protein: ``alone`` (the protein by
-    itself), ``without`` (the rest of the panel) and ``drop`` (full panel minus without).
+    Read more in [Learn: Check the signature](https://signatomics.elenastamatelou.com/learn/check-signature/).
+
+    Parameters
+    ----------
+    result : SignatureResult
+        The result of ``find_signature``. Its folds are rerun.
+    model : str
+        ``"regression"`` or ``"random_forest"``: one of the models ``find_signature`` ran.
+    verbose : bool
+        Print the report.
+
+    Returns
+    -------
+    CheckResult
+        ``.table``: one row per protein with ``alone`` (with its interval), ``without`` (the rest
+        of the panel) and ``drop`` (full panel minus without).
+
+    Raises
+    ------
+    ValueError
+        The signature is empty.
+
+    See Also
+    --------
+    - [`plot_contributions`][signatomics.signature.plot_contributions] : draw the result
+    - [`learning_curve`][signatomics.signature.learning_curve] : more people
+    - [`selection_curve`][signatomics.signature.selection_curve] : more proteins
+
+    Examples
+    --------
+    ```python
+    from signatomics.signature import plot_contributions, protein_contributions
+    check = protein_contributions(result)
+    plot_contributions(check)
+    ```
     """
     i = _inputs(result)
     model = model_key(model)
@@ -100,9 +144,42 @@ def protein_contributions(result: SignatureResult, *, model: str = "regression",
 
 def learning_curve(result: SignatureResult, *, fractions=(0.3, 0.5, 0.7, 0.85, 1.0), model: str = "regression",
                    verbose: bool = True) -> CheckResult:
-    """Performance as the training part grows. The test people stay the same; only the training
-    people in each fold are reduced to a share of their number, and the proteins are chosen again
-    on every smaller training set. A curve that still rises at the right edge says more people would help."""
+    """Performance as the training part grows.
+
+    The left-out people stay the same; the training part shrinks to each fraction and the
+    proteins are chosen again.
+
+    Read more in [Learn: Check the signature](https://signatomics.elenastamatelou.com/learn/check-signature/).
+
+    Parameters
+    ----------
+    result : SignatureResult
+        The result of ``find_signature``. Its folds are rerun.
+    fractions : tuple of float
+        The shares of the training part to use.
+    model : str
+        ``"regression"`` or ``"random_forest"``: one of the models ``find_signature`` ran.
+    verbose : bool
+        Print the report.
+
+    Returns
+    -------
+    CheckResult
+        ``.table``: ``fraction``, ``n_train``, ``mean``, ``ci_low``, ``ci_high``,
+        ``proteins_chosen``.
+
+    See Also
+    --------
+    - [`plot_curve`][signatomics.signature.plot_curve] : draw the result
+    - [`selection_curve`][signatomics.signature.selection_curve] : more proteins instead of more people
+
+    Examples
+    --------
+    ```python
+    from signatomics.signature import learning_curve, plot_curve
+    plot_curve(learning_curve(result))
+    ```
+    """
     i = _inputs(result)
     model = model_key(model)
     metric = _metric(i["task"])
@@ -128,10 +205,40 @@ def learning_curve(result: SignatureResult, *, fractions=(0.3, 0.5, 0.7, 0.85, 1
 
 def selection_curve(result: SignatureResult, *, sizes=(1, 2, 3, 5, 8, 12, 20), model: str = "regression",
                     verbose: bool = True) -> CheckResult:
-    """Performance when the signature holds the k strongest proteins of each training part.
+    """Performance with the 1, 2, 3, ... strongest proteins.
 
-    In every fold the proteins are ranked on the training people (a ridge model) and the top k are
-    kept, so the left-out people play no part in the ranking. Shows how many proteins are enough."""
+    In every fold the proteins are ranked on the training part and the top k kept.
+
+    Read more in [Learn: Check the signature](https://signatomics.elenastamatelou.com/learn/check-signature/).
+
+    Parameters
+    ----------
+    result : SignatureResult
+        The result of ``find_signature``. Its folds are rerun.
+    sizes : tuple of int
+        The numbers of proteins to try.
+    model : str
+        ``"regression"`` or ``"random_forest"``: one of the models ``find_signature`` ran.
+    verbose : bool
+        Print the report.
+
+    Returns
+    -------
+    CheckResult
+        ``.table``: ``proteins``, ``mean``, ``ci_low``, ``ci_high``.
+
+    See Also
+    --------
+    - [`plot_curve`][signatomics.signature.plot_curve] : draw the result
+    - [`learning_curve`][signatomics.signature.learning_curve] : more people instead of more proteins
+
+    Examples
+    --------
+    ```python
+    from signatomics.signature import plot_curve, selection_curve
+    plot_curve(selection_curve(result))
+    ```
+    """
     i = _inputs(result)
     model = model_key(model)
     metric = _metric(i["task"])

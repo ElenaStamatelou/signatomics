@@ -9,13 +9,13 @@ hide:
 
 # Find a signature
 
-<ol class="sg-route" aria-label="Machine learning route"><li class="done here"><span class="dot"></span>Find a signature</li><li class="done"><span class="dot"></span><a href="../check-signature/">Check the signature</a></li></ol>
+<ol class="sg-route" aria-label="Machine learning route"><li class="here" aria-current="step"><span class="dot"></span>Find a signature</li><li><span class="dot"></span><a href="../check-signature/">Check the signature</a></li></ol>
 
 <div class="sg-io io-ml" role="group" aria-label="find_signature: from the analysis table and an outcome to a signature and its performance">
 <div class="io-card">
 --8<-- "io/wide-group.svg"
 <div><p class="io-k">In</p><p class="io-v">Analysis table + an outcome</p><p class="io-s">such as case / control</p></div></div>
-<div class="io-fn"><span class="io-codes"><code>find_signature</code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
+<div class="io-fn"><span class="io-codes"><code><a href="../../functions/signature/#find_signature">find_signature</a></code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
 <div class="io-card">
 --8<-- "io/signature.svg"
 <div><p class="io-k">Out</p><p class="io-v">Signature + performance + SHAP</p><p class="io-s">the proteins that predict the outcome; AUC; what drives each prediction</p></div></div>
@@ -24,10 +24,13 @@ hide:
 
 Finds the few proteins that together predict an outcome, tested on people the model has not seen.
 
+--8<-- "find-signature.html"
+
 ## 1. Run it
 
 ```python
-from signatomics.signature import find_signature, plot_signature_performance, plot_selection_frequency
+from signatomics.signature import (find_signature, plot_signature_performance,
+                                   plot_selection_frequency)
 
 result = find_signature(table, "group", positive="case")
 plot_signature_performance(result)
@@ -61,9 +64,8 @@ plot_selection_frequency(result)
 
 - **AUC 0.98**: a random case is ranked above a random control 98 times in 100. 0.5 is a coin
   toss; 1 is perfect.
-- **Two models, one answer**: both reach almost the same AUC.
-- **The signature**: IL-17C and OSM in every fold, IL6 in almost every fold, TWEAK in half. The
-  synthetic data have IL-17C, OSM and IL6 higher in cases.
+- **The signature**: the proteins chosen in at least half of the folds. IL-17C, OSM and IL6 are
+  chosen in every fold: the three proteins the [example data](example-data.md) make clearly higher in cases.
 
 ## 4. Explain the signature (SHAP)
 
@@ -93,11 +95,9 @@ plot_shap(shap)
 - **IL-17C at the top** moves the predictions most: a high level (crimson, right) pushes towards case.
   TWEAK, close to the line, adds little.
 
-??? "How it works"
-
-    --8<-- "find-signature.html"
-
 Adjust for age and sex, predict three or more groups or a number, or predict new people: see all
 options of [`find_signature`](../functions/signature.md#find_signature).
+
+**Functions on this page:** [`find_signature`](../functions/signature.md#find_signature) · [`plot_signature_performance`](../functions/signature.md#plot_signature_performance) · [`plot_selection_frequency`](../functions/signature.md#plot_selection_frequency) · [`explain_signature`](../functions/signature.md#explain_signature) · [`plot_shap`](../functions/signature.md#plot_shap)
 
 <div class="sg-lessonnav"><a href="../correlate/">&larr; Correlate</a><a href="../check-signature/">Check the signature: what each protein adds &rarr;</a></div>

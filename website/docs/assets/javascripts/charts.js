@@ -1,11 +1,11 @@
 /* Interactive charts, kept light (rules in the project notes):
    - a <div class="sg-plot" data-src="....json"> holds a static picture (the fallback);
-   - when it scrolls into view, the basic Plotly build is loaded once and the picture is
+   - when it scrolls into view, the cartesian Plotly build (scatter, bar, box, violin, heatmap) is loaded once and the picture is
      replaced by the interactive chart drawn from the JSON;
    - charts follow the site's light/dark switch. */
 (function () {
   "use strict";
-  var LIB = "https://cdn.jsdelivr.net/npm/plotly.js-basic-dist-min@3.0.1/plotly-basic.min.js";
+  var LIB = "https://cdn.jsdelivr.net/npm/plotly.js-cartesian-dist-min@3.0.1/plotly-cartesian.min.js";
   var libPromise = null;
 
   function loadLib() {
@@ -72,6 +72,11 @@
       var target = document.createElement("div");
       target.className = "sg-plot-live";
       target._sgSpec = res[1];                          /* kept, to redraw on a light/dark switch */
+      /* the text description moves with the chart: the picture's alt text, else the caption */
+      var img = box.querySelector("img"), fig = box.closest("figure");
+      var cap = fig && fig.querySelector("figcaption");
+      var label = (img && img.alt) || (cap ? cap.textContent.trim() : "");
+      if (label) { target.setAttribute("role", "img"); target.setAttribute("aria-label", label); }
       box.replaceChildren(target);
       return render(target, res[1]).then(function () { box.dataset.state = "live"; });
     }).catch(function () { box.dataset.state = "picture"; });   /* the picture stays */

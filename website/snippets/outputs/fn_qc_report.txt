@@ -1,0 +1,7 @@
+Quality report: 72 measurements of 60 samples, 92 proteins, 2 plates
+  [x]   QC status                69 PASS, 2 WARN (P05, P41), 1 FAIL (P20)
+        bridge samples           12 (on >1 plate)
+  [!]   below LOD (>75%)         11/92 proteins
+  [!]   outliers (>3 SD)         1/72 measurements: P07
+  [ok]  groups by plate          every 'group' group on every plate
+  [!]   LOD by group (>=30 pts)  IL-17C

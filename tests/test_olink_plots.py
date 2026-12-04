@@ -85,8 +85,8 @@ def test_sample_qc_finds_the_abnormal_sample():
 def test_bland_altman_shows_the_plate_shift_and_its_removal():
     import plotly.graph_objects as go
 
-    from signatomics.olink import apply_qc, bridge_plates, example_data, plot_bridge_bland_altman
-    clean = apply_qc(example_data(), verbose=False)
+    from signatomics.olink import apply_qc, bridge_plates, example_npx_file, plot_bridge_bland_altman, read_npx
+    clean = apply_qc(read_npx([example_npx_file(plate=1), example_npx_file(plate=2)]), verbose=False)
     before = plot_bridge_bland_altman(clean)                     # three proteins, chosen from the data
     after = plot_bridge_bland_altman(bridge_plates(clean, verbose=False), ["IL6"])
     assert isinstance(before, go.Figure) and len(before.data) == 3
@@ -97,6 +97,17 @@ def test_bland_altman_shows_the_plate_shift_and_its_removal():
     assert up > 0.5 and abs(none) < 0.2 and down < -0.5
     assert abs(medians(after)[0]) < 0.05
 
+    # before and after in one chart: the same proteins, one row each, a shared y-axis per protein
+    bridged = bridge_plates(clean, verbose=False)
+    pair = plot_bridge_bland_altman(clean, bridged)
+    assert len(pair.data) == 6
+    titles = [a.text for a in pair.layout.annotations if "bridging" in a.text]
+    assert len(titles) == 6 and titles[0].endswith("before bridging")
+    m = medians(pair)
+    assert m[0::2] == [up, none, down] and all(abs(x) < 0.05 for x in m[1::2])   # before, after, ...
+    assert pair.layout.yaxis.range == pair.layout.yaxis4.range        # protein 1, before and after
+    assert plot_bridge_bland_altman(clean, after=bridged).to_json() == pair.to_json()
+
 
 def test_every_chart_follows_the_one_style():
     """All charts: interactive Plotly figures, a plain title, a subtitle in parts (" · "), the
@@ -104,11 +115,11 @@ def test_every_chart_follows_the_one_style():
     import plotly.graph_objects as go
 
     import signatomics.olink as so
-    s = dict(samples=so.example_samples(), on="sample_id")
-    one = so.read_npx(so.example_file(), verbose=False)
-    both = so.apply_qc(so.example_data(), verbose=False)
+    s = dict(samples=so.example_sample_file(), on="sample_id")
+    one = so.read_npx(so.example_npx_file(plate=1), verbose=False)
+    both = so.apply_qc(so.read_npx([so.example_npx_file(plate=1), so.example_npx_file(plate=2)]), verbose=False)
     charts = [so.plot_below_lod(one), so.plot_below_lod(one, group="group", **s),
-              so.plot_npx_strip(one), so.plot_group_by_plate(so.example_data(), "group", **s),
+              so.plot_npx_strip(one), so.plot_group_by_plate(so.read_npx([so.example_npx_file(plate=1), so.example_npx_file(plate=2)]), "group", **s),
               so.plot_sample_qc(both), so.plot_bridge_shift(both), so.plot_bridge_scatter(both, ["IL6"]),
               so.plot_bridge_pca(both, so.bridge_plates(both, verbose=False)),
               so.plot_bridge_bland_altman(both)]
@@ -123,7 +134,7 @@ def test_every_chart_follows_the_one_style():
 
 def test_npx_strip_marks_proteins_mostly_below_the_lod():
     import signatomics.olink as so
-    data = so.read_npx(so.example_file(1), verbose=False)
+    data = so.read_npx(so.example_npx_file(plate=1), verbose=False)
     fig = so.plot_npx_strip(data)
     report = so.qc_report(data, verbose=False)
     prot = report.proteins

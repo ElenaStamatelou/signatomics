@@ -9,13 +9,13 @@ hide:
 
 # Correlate
 
-<ol class="sg-route" aria-label="Statistical analysis route"><li class="done"><span class="dot"></span><a href="../compare-groups/">Compare groups</a></li><li class="done here"><span class="dot"></span>Correlate</li><li><span class="dot"></span>Before and after (coming)</li></ol>
+<ol class="sg-route" aria-label="Statistical analysis route"><li class="done"><span class="dot"></span><a href="../compare-groups/">Compare groups</a></li><li class="here" aria-current="step"><span class="dot"></span>Correlate</li></ol>
 
 <div class="sg-io io-stat" role="group" aria-label="correlate: from the analysis table and a number column to a results table and a volcano plot">
 <div class="io-card">
 --8<-- "io/wide-group.svg"
 <div><p class="io-k">In</p><p class="io-v">Analysis table + a number column</p><p class="io-s">such as age, BMI or a lab value</p></div></div>
-<div class="io-fn"><span class="io-codes"><code>correlate</code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
+<div class="io-fn"><span class="io-codes"><code><a href="../../functions/stats/#correlate">correlate</a></code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
 <div class="io-card">
 --8<-- "io/results-volcano.svg"
 <div><p class="io-k">Out</p><p class="io-v">Results table + volcano plot</p><p class="io-s">one row per protein: correlation, p, FDR</p></div></div>
@@ -23,6 +23,8 @@ hide:
 </div>
 
 Shows which proteins rise or fall with a number.
+
+--8<-- "correlate.html"
 
 ## 1. Run it
 
@@ -52,15 +54,13 @@ plot_volcano(result)
 ## 3. How to read it
 
 - **r**: the Spearman correlation, from -1 (falls with age) to +1 (rises with age).
-- **FDR**: the p-value corrected for testing 92 proteins at once.
+- **FDR**: as in [Compare groups](compare-groups.md#3-how-to-read-it).
 - **The result**: no protein is linked to age. In the synthetic data age plays no role.
 - `result.table` holds every protein, with its r, 95% interval, p-value and FDR.
 
-??? "How it works"
-
-    --8<-- "correlate.html"
-
 Pearson instead of Spearman, samples without a value, and the columns of `result.table`: see all
 options of [`correlate`](../functions/stats.md#correlate).
+
+**Functions on this page:** [`correlate`](../functions/stats.md#correlate) · [`plot_volcano`](../functions/stats.md#plot_volcano)
 
 <div class="sg-lessonnav"><a href="../compare-groups/">&larr; Compare groups</a><a href="../find-signature/">Find a signature: predict the outcome &rarr;</a></div>

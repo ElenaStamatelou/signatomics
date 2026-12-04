@@ -87,12 +87,46 @@ def _group_colors(values, max_groups: int = 3) -> dict:
 
 def plot_below_lod(npx: pd.DataFrame, *, group: str | None = None, samples=None, on=None,
                    max_below_lod: float | None = None, only_with_below: bool = True) -> go.Figure:
-    """Horizontal bars: % of measurements below the detection limit, per protein.
+    """Horizontal bars: the share of measurements below the detection limit (LOD), per protein.
 
-    With ``group``: one bar per group, sorted by the largest difference between groups - a
-    protein detectable in one group but not in another stands out at the top.
-    With ``max_below_lod``: a dashed threshold line, and proteins above it drawn in red (the
-    ones ``apply_qc(max_below_lod=...)`` would remove). By default nothing is marked as removed.
+    Read more in [Learn: Quality control](https://signatomics.elenastamatelou.com/learn/quality-control/).
+
+    Parameters
+    ----------
+    npx : DataFrame
+        Table with a ``LOD`` column.
+    group : str, optional
+        One bar per group (at most 3). Proteins are sorted by the difference between groups, so a
+        protein detectable in one group and not in another is at the top.
+    samples : path or DataFrame, optional
+        Your sample information, when ``group`` is a column there (as in ``qc_report``).
+    on : str, optional
+        With ``samples``: the column that holds the same IDs as ``SampleID``.
+    max_below_lod : float, optional
+        Draws a threshold line. Proteins above it are crimson: these are the ones
+        ``apply_qc(max_below_lod=...)`` would remove.
+    only_with_below : bool
+        Show only proteins with at least one value below the LOD.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    Raises
+    ------
+    ValueError
+        No ``LOD`` column, or more than 3 groups.
+
+    See Also
+    --------
+    - [`qc_report`][signatomics.olink.qc_report] : the numbers behind the chart
+
+    Examples
+    --------
+    ```python
+    so.plot_below_lod(data, group="group", samples=so.example_sample_file(), on="sample_id")
+    ```
     """
     if group is not None:
         from .qc import _with_groups
@@ -169,26 +203,60 @@ def _plot_below_lod_by_group(npx: pd.DataFrame, group: str, only_with_below: boo
 def plot_npx_strip(npx: pd.DataFrame, *, group: str | None = None, samples=None, on=None,
                    proteins=None, per_row: int = 48, order: str = "median", show_ids: bool = False,
                    max_proteins: int = 96, max_below_lod: float | None = 0.75) -> go.Figure:
-    """Every measurement as a dot, per protein, groups side by side; the LOD as a short crimson line.
+    """Every measurement as a dot, per protein, with groups side by side and the LOD as a short crimson line.
 
-    The dots of a protein lie on one vertical line (half transparent, so dense parts look
-    darker), which keeps the chart narrow for many proteins. Values below the detection limit
-    are drawn as **hollow** dots. Long protein lists are split into rows of ``per_row``.
+    The dots of a protein lie on one vertical line, half transparent, so the chart stays narrow for
+    many proteins. Values below the LOD are drawn hollow. Long protein lists are split into rows of
+    ``per_row``.
+
+    Read more in [Learn: Quality control](https://signatomics.elenastamatelou.com/learn/quality-control/).
 
     Parameters
     ----------
-    group : sample-information column for colours (at most 3 groups), e.g. ``"diabetes"``.
-    proteins : list of proteins (Protein names) to show. Default: all, or for panels with more
-        than ``max_proteins`` the 48 with the most values below the LOD (the title says so).
-    order : ``"median"`` (default: highest median NPX first), ``"name"`` (alphabetical) or
-        ``"below_lod"`` (most below LOD first).
-    show_ids : include sample IDs in the hover text.
-    max_proteins : above this many proteins, show a selection unless ``proteins`` is given.
-    max_below_lod : proteins below the LOD in more than this share of the measurements get a light
-        crimson band and a crimson name (default 0.75, as in ``qc_report``); ``None`` turns it off.
-        The share of every protein is in the hover text of its LOD line.
-    samples, on : your sample information and its ID column, when ``group`` is not yet a column of
-        ``npx`` (only looked up, as in ``qc_report``).
+    npx : DataFrame
+        Table from ``read_npx``, with a ``LOD`` column.
+    group : str, optional
+        Colour by this column of your sample information (at most 3 groups).
+    samples : path or DataFrame, optional
+        Your sample information, when ``group`` is a column there (as in ``qc_report``).
+    on : str, optional
+        With ``samples``: the column that holds the same IDs as ``SampleID``.
+    proteins : list of str, optional
+        Protein names to show. Default: all proteins; above ``max_proteins`` proteins, the 48 with
+        the most values below the LOD (the subtitle says so).
+    per_row : int
+        Proteins per row.
+    order : str
+        ``"median"`` (highest median NPX first), ``"name"`` (alphabetical) or ``"below_lod"``
+        (most values below the LOD first).
+    show_ids : bool
+        Show sample IDs in the hover text.
+    max_proteins : int
+        Above this many proteins, a selection is shown unless ``proteins`` is given.
+    max_below_lod : float, optional
+        Proteins below the LOD in more than this share of the measurements get a light crimson band
+        and a crimson name. ``None`` turns this off. Every protein's share is in the hover text of
+        its LOD line.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    Raises
+    ------
+    ValueError
+        No protein left to plot, or more than 3 groups.
+
+    See Also
+    --------
+    - [`qc_report`][signatomics.olink.qc_report] : the numbers behind the chart
+
+    Examples
+    --------
+    ```python
+    so.plot_npx_strip(plate1, group="group", samples=so.example_sample_file(), on="sample_id")
+    ```
     """
     from .qc import _with_groups
     df = _samples_only(_with_groups(npx, samples, on))
@@ -264,8 +332,8 @@ def plot_npx_strip(npx: pd.DataFrame, *, group: str | None = None, samples=None,
             fig.add_scatter(
                 x=[pos[p] for p in chunk], y=lod["median"], mode="markers",
                 name="detection limit (LOD)", legendgroup="lod", showlegend=(r == 1),
-                marker=dict(symbol="line-ew", size=6 + 4 * len(groups), color=CRITICAL,
-                            line=dict(color=CRITICAL, width=2.5)),
+                marker=dict(symbol="line-ew", size=8, color=CRITICAL,          # a short dash
+                            line=dict(color=CRITICAL, width=3)),
                 customdata=np.column_stack([chunk, lod["min"], lod["max"], pct]),
                 hovertemplate="<b>%{customdata[0]}</b><br>LOD %{y:.2f}"
                               "<br>(per plate %{customdata[1]:.2f} – %{customdata[2]:.2f})"
@@ -292,13 +360,37 @@ def plot_npx_strip(npx: pd.DataFrame, *, group: str | None = None, samples=None,
 # ------------------------------------------------------------------------------------------
 
 def plot_group_by_plate(npx: pd.DataFrame, group: str, *, samples=None, on=None) -> go.Figure:
-    """Stacked bars: how many people of each group were measured on each plate.
+    """Stacked bars: how many samples of each group were measured on each plate.
 
-    A group that is missing from a plate (or strongly over-represented) means plate
-    differences can look like group differences.
+    The numbers are [`qc_report(...).group_by_plate`][signatomics.olink.QCReport].
 
-    samples, on : your sample information and its ID column, when ``group`` is not yet a column of
-        ``npx`` (only looked up, as in ``qc_report``).
+    Read more in [Learn: Quality control](https://signatomics.elenastamatelou.com/learn/quality-control/).
+
+    Parameters
+    ----------
+    npx : DataFrame
+        Table from ``read_npx``.
+    group : str
+        A column of your sample information.
+    samples : path or DataFrame, optional
+        Your sample information, when ``group`` is a column there (as in ``qc_report``).
+    on : str, optional
+        With ``samples``: the column that holds the same IDs as ``SampleID``.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    See Also
+    --------
+    - [`qc_report`][signatomics.olink.qc_report] : the numbers behind the chart
+
+    Examples
+    --------
+    ```python
+    so.plot_group_by_plate(data, "group", samples=so.example_sample_file(), on="sample_id")
+    ```
     """
     table = qc_report(npx, group=group, samples=samples, on=on, verbose=False).group_by_plate
     plates = list(table.columns)
@@ -323,11 +415,37 @@ def plot_group_by_plate(npx: pd.DataFrame, group: str, *, samples=None, on=None)
 # ------------------------------------------------------------------------------------------
 
 def plot_sample_qc(npx: pd.DataFrame, *, sd: float = 3.0, show_ids: bool = False) -> go.Figure:
-    """Each sample measurement as a dot: median (x) against spread (IQR, y) over all proteins.
+    """Each measurement as a dot: its median (x) against its spread (IQR, y) over all proteins.
 
-    Dashed lines mark ``sd`` standard deviations from the mean; outliers are drawn as large red
-    rings. Colour = plate (secondary encoding: marker shape), facets per panel if there are
-    several. The numbers behind the chart are in ``qc_report(...).samples``.
+    The shaded area covers ``sd`` standard deviations around the mean; outliers get a crimson ring.
+    Colour and marker shape show the plate. There is one panel per Olink panel (up to 4). The numbers
+    are [`qc_report(...).samples`][signatomics.olink.QCReport].
+
+    Read more in [Learn: Quality control](https://signatomics.elenastamatelou.com/learn/quality-control/).
+
+    Parameters
+    ----------
+    npx : DataFrame
+        Table from ``read_npx``.
+    sd : float
+        Number of standard deviations from the mean beyond which a measurement is an outlier.
+    show_ids : bool
+        Show sample IDs in the hover text.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    See Also
+    --------
+    - [`qc_report`][signatomics.olink.qc_report] : the numbers behind the chart
+
+    Examples
+    --------
+    ```python
+    so.plot_sample_qc(plate1)
+    ```
     """
     t = _sample_qc_table(npx, sd=sd)
     panels = sorted(t["Panel"].dropna().unique(), key=str) if "Panel" in t.columns else [None]
@@ -399,20 +517,57 @@ def _plate_style(plates) -> dict:
 def plot_bridge_shift(npx: pd.DataFrame, *, batch: str = "PlateID", reference=None,
                       bridges=None, exclude_warnings: bool = True,
                       exclude_below_lod: bool = False, show_ids: bool = False) -> go.Figure:
-    """Per protein: how much higher the other plate reads than the reference, for the same samples.
+    """For each protein, how much higher the other plate reads than the reference, for the same samples.
 
-    Each small grey dot is one bridging sample (plate minus reference, in NPX); the coloured
-    marker is the median (= the shift that ``bridge_plates`` removes) and the bar the middle 50%
-    (IQR). Before bridging the markers sit away from 0; after bridging they sit on 0, and what
-    remains is the spread - measurement noise that bridging cannot remove.
-    Arguments as in ``bridge_check``.
+    Grey dots are single bridge samples; the coloured marker is the median, which is the shift
+    ``bridge_plates`` removes; the bar covers the middle 50%. Before bridging the markers sit away
+    from 0; after bridging they sit on 0.
+
+    Read more in [Learn: Bridging](https://signatomics.elenastamatelou.com/learn/bridging/).
+
+    Parameters
+    ----------
+    npx : DataFrame
+        All plates in one table. At most 3 plates besides the reference.
+    batch : str
+        The column that tells the plates apart, as in [`bridge_check`][signatomics.olink.bridge_check].
+    reference : str, optional
+        The plate that stays as it is. Default: the plate with the most samples.
+    bridges : list, optional
+        The sample IDs to use as bridges, as in [`bridge_check`][signatomics.olink.bridge_check].
+    exclude_warnings : bool
+        Use only bridge samples with QC status PASS.
+    exclude_below_lod : bool
+        Use only pairs where both values are above the LOD.
+    show_ids : bool
+        Show sample IDs in the hover text.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    Raises
+    ------
+    ValueError
+        No bridge samples, or more than 3 other plates.
+
+    See Also
+    --------
+    - [`bridge_check`][signatomics.olink.bridge_check] : the numbers behind the chart
+
+    Examples
+    --------
+    ```python
+    so.plot_bridge_shift(clean)
+    ```
     """
     from .bridge import _bridge_differences
 
     d = _bridge_differences(npx, batch=batch, reference=reference, bridges=bridges,
                            exclude_warnings=exclude_warnings, exclude_below_lod=exclude_below_lod)
     if d.empty:
-        raise ValueError("No bridging samples found (no sample on the reference and another plate).")
+        raise ValueError("No bridge samples found (no sample on the reference and another plate).")
     ref = d.attrs["reference"]
     label = "Assay" if "Assay" in d.columns else _protein_col(d)
     plates = list(pd.unique(d["plate"]))
@@ -476,21 +631,86 @@ def _pca_scores(x: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
     return u[:, :2] * s[:2], explained[:2]
 
 
+def _pca_project(tables: list) -> tuple[list, np.ndarray]:
+    """PCA fitted on the first samples x proteins table (median-imputed, scaled); every table is
+    placed on those same two components, with the first table's centre, scale and imputation."""
+    first = tables[0]
+    cols = first.columns[first.notna().mean() >= 0.5]
+    med = first[cols].median()
+    x = first[cols].fillna(med)
+    mu, sd = x.mean(), x.std(ddof=0).replace(0, np.nan)
+    keep = sd.notna().to_numpy()
+    z = ((x - mu) / sd).loc[:, keep].to_numpy()
+    _, s, vt = np.linalg.svd(z, full_matrices=False)
+    explained = (s ** 2 / (s ** 2).sum())[:2]
+    out = []
+    for tab in tables:
+        y = tab.reindex(columns=cols).fillna(med)
+        zy = ((y - mu) / sd).loc[:, keep].to_numpy()
+        out.append(pd.DataFrame(zy @ vt[:2].T, index=tab.index, columns=["pc1", "pc2"]))
+    return out, explained
+
+
+def _outline(xy: np.ndarray, coverage_chi2: float = 5.991):
+    """Outline holding about 95% of the points: an ellipse from a robust centre and spread
+    (minimum covariance determinant), so one odd sample does not stretch it. None below 6 points."""
+    if len(xy) < 6:
+        return None
+    from sklearn.covariance import MinCovDet
+    mcd = MinCovDet(random_state=0).fit(xy)
+    vals, vecs = np.linalg.eigh(mcd.covariance_)
+    t = np.linspace(0, 2 * np.pi, 100)
+    pts = vecs @ (np.stack([np.cos(t), np.sin(t)]) * np.sqrt(np.clip(vals, 0, None)[:, None] * coverage_chi2))
+    return pts[0] + mcd.location_[0], pts[1] + mcd.location_[1]
+
+
 def plot_bridge_pca(before: pd.DataFrame, after: pd.DataFrame | None = None, *,
                     batch: str = "PlateID", samples: str = "bridges",
                     exclude_warnings: bool = True, show_ids: bool = False) -> go.Figure:
-    """PCA of the bridging samples before (and after) bridging, coloured by plate.
+    """A PCA of the bridge samples, coloured by plate, before and (optionally) after bridging.
 
-    Each bridging sample appears once per plate; a thin line connects its measurements. Before
-    bridging the plates form two clouds and the lines are long; after bridging the clouds should
-    overlap and the lines shrink to measurement noise. This is the independent check of bridging:
-    the shift was fitted per protein, the PCA looks at all proteins together.
+    Each bridge sample appears once per plate, and a thin line joins its measurements. This is the
+    independent check of bridging: the shift was fitted per protein, and the PCA looks at all
+    proteins together. The subtitle gives the median distance between a sample's measurements,
+    before and after. Proteins with more than half of their values missing are left out; other
+    missing values are filled with the protein's median, and proteins are scaled.
+
+    Read more in [Learn: Bridging](https://signatomics.elenastamatelou.com/learn/bridging/).
 
     Parameters
     ----------
-    before : table before bridging (several plates in one table).
-    after : the same table after ``bridge_plates``; if given, a second panel is drawn.
-    samples : ``"bridges"`` (default: only samples on more than one plate) or ``"all"``.
+    before : DataFrame
+        The table before bridging.
+    after : DataFrame, optional
+        The same table after ``bridge_plates``. Adds a second panel.
+    batch : str
+        The column that tells the plates apart.
+    samples : str
+        ``"bridges"`` (only samples on more than one plate) or ``"all"``.
+    exclude_warnings : bool
+        Use only bridge samples with QC status PASS.
+    show_ids : bool
+        Show sample IDs in the hover text.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    Raises
+    ------
+    ValueError
+        Fewer than 3 measurements, or an unknown ``samples`` value.
+
+    See Also
+    --------
+    - [`bridge_plates`][signatomics.olink.bridge_plates] : make the bridged table
+
+    Examples
+    --------
+    ```python
+    so.plot_bridge_pca(clean, bridged)
+    ```
     """
     from .bridge import _sample_key
     from .qc import _is_warning
@@ -501,7 +721,8 @@ def plot_bridge_pca(before: pd.DataFrame, after: pd.DataFrame | None = None, *,
     fig = make_subplots(rows=1, cols=len(tables), horizontal_spacing=0.1,
                         subplot_titles=[t for t, _ in tables])
     notes = []
-    for c, (title, data) in enumerate(tables, start=1):
+    wides = []
+    for title, data in tables:
         df = _samples_only(data)
         if exclude_warnings and "QC_Warning" in df.columns:
             df = df[~_is_warning(df["QC_Warning"])]
@@ -512,9 +733,23 @@ def plot_bridge_pca(before: pd.DataFrame, after: pd.DataFrame | None = None, *,
         if samples == "bridges":
             wide = wide[n_plates > 1]
         if len(wide) < 3:
-            raise ValueError("Fewer than 3 measurements to plot; are there bridging samples?")
-        scores, explained = _pca_scores(wide)
-        pts = wide.index.to_frame(index=False).assign(pc1=scores[:, 0], pc2=scores[:, 1])
+            raise ValueError("Fewer than 3 measurements to plot; are there bridge samples?")
+        wides.append(wide)
+    # one PCA, fitted before bridging; the after panel is placed on the same axes and scale,
+    # so shorter lines mean the measurements of a sample came together
+    projected, explained = _pca_project(wides)
+    panels = []                              # per panel: the points and each plate's 95% outline
+    for wide, sc in zip(wides, projected):
+        pts = wide.index.to_frame(index=False).assign(pc1=sc['pc1'].to_numpy(), pc2=sc['pc2'].to_numpy())
+        rings = {p: _outline(pts.loc[pts[batch] == p, ["pc1", "pc2"]].to_numpy())
+                 for p in pts[batch].unique()}
+        panels.append((pts, rings))
+    # shared axes that hold every point and every outline
+    span = pd.concat(projected + [pd.DataFrame({'pc1': r[0], 'pc2': r[1]})
+                                  for _, rings in panels for r in rings.values() if r is not None])
+    pad = 0.06 * (span.max() - span.min())
+    ranges = {k: [span[k].min() - pad[k], span[k].max() + pad[k]] for k in ('pc1', 'pc2')}
+    for c, ((title, _), (pts, rings)) in enumerate(zip(tables, panels), start=1):
         plates = sorted(pts[batch].unique(), key=str)
         style = _plate_style(plates)
         on_several = pts.groupby("_sample")[batch].transform("nunique") > 1
@@ -530,6 +765,11 @@ def plot_bridge_pca(before: pd.DataFrame, after: pd.DataFrame | None = None, *,
         for p in plates:
             pp = pts[pts[batch] == p]
             colour, symbol = style[p]
+            ring = rings[p]
+            if ring is not None:
+                fig.add_scatter(x=ring[0], y=ring[1], mode="lines", name=f"{p}: 95% of samples",
+                                legendgroup=str(p), showlegend=False, hoverinfo="skip",
+                                line=dict(color=colour, width=2), row=1, col=c)
             fig.add_scatter(
                 x=pp["pc1"], y=pp["pc2"], mode="markers", name=str(p), legendgroup=str(p),
                 showlegend=(c == 1),
@@ -538,8 +778,8 @@ def plot_bridge_pca(before: pd.DataFrame, after: pd.DataFrame | None = None, *,
                 hovertemplate=(f"{p}<br>PC1 %{{x:.1f}}, PC2 %{{y:.1f}}"
                                + ("<br>sample: %{customdata}" if show_ids else "") + "<extra></extra>"),
                 row=1, col=c)
-        fig.update_xaxes(title=f"PC1 ({explained[0]:.0%} of variation)", row=1, col=c)
-        fig.update_yaxes(title=f"PC2 ({explained[1]:.0%})", row=1, col=c)
+        fig.update_xaxes(title=f"PC1 ({explained[0]:.0%} of variation before bridging)", range=ranges["pc1"], row=1, col=c)
+        fig.update_yaxes(title=f"PC2 ({explained[1]:.0%})", range=ranges["pc2"], row=1, col=c)
         paired = pts[on_several].groupby("_sample")[["pc1", "pc2"]].agg(lambda s: s.max() - s.min())
         if len(paired):
             notes.append(f"{title}: a sample's two measurements lie "
@@ -552,11 +792,48 @@ def plot_bridge_pca(before: pd.DataFrame, after: pd.DataFrame | None = None, *,
 def plot_bridge_scatter(npx: pd.DataFrame, proteins, *, batch: str = "PlateID", reference=None,
                         exclude_warnings: bool = True, show_ids: bool = False,
                         cols: int = 3) -> go.Figure:
-    """Bridging samples: NPX on the reference plate (x) against the other plate (y), per protein.
+    """Bridge samples: NPX on the reference plate (x) against the other plate (y), one panel per protein.
 
-    Points on the dashed diagonal (y = x) mean both plates give the same value. Before bridging
-    the cloud lies above or below the diagonal by the plate shift; after bridging it lies on it.
-    Dotted lines mark the detection limit (LOD) on each plate. 1 to 12 proteins (Protein names).
+    On the dashed diagonal both plates agree; dotted lines mark each plate's LOD.
+
+    Read more in [Learn: Bridging](https://signatomics.elenastamatelou.com/learn/bridging/).
+
+    Parameters
+    ----------
+    npx : DataFrame
+        All plates in one table.
+    proteins : list of str
+        1 to 12 protein names (``Assay``).
+    batch : str
+        The column that tells the plates apart, as in [`bridge_check`][signatomics.olink.bridge_check].
+    reference : str, optional
+        The plate that stays as it is. Default: the plate with the most samples.
+    exclude_warnings : bool
+        Use only bridge samples with QC status PASS.
+    show_ids : bool
+        Show sample IDs in the hover text.
+    cols : int
+        Panels per row.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    Raises
+    ------
+    ValueError
+        0 or more than 12 proteins, or a protein without bridge pairs.
+
+    See Also
+    --------
+    - [`bridge_check`][signatomics.olink.bridge_check] : the numbers behind the chart
+
+    Examples
+    --------
+    ```python
+    so.plot_bridge_scatter(clean, ["IL6", "CCL4", "HGF"])
+    ```
     """
     from .bridge import _bridge_differences
 
@@ -609,24 +886,69 @@ def plot_bridge_scatter(npx: pd.DataFrame, proteins, *, batch: str = "PlateID", 
                    "on the dashed line both plates agree"])
 
 
-def plot_bridge_bland_altman(npx: pd.DataFrame, proteins=None, *, batch: str = "PlateID",
-                             reference=None, exclude_warnings: bool = True,
+def plot_bridge_bland_altman(npx: pd.DataFrame, proteins=None, *, after: pd.DataFrame | None = None,
+                             batch: str = "PlateID", reference=None, exclude_warnings: bool = True,
                              show_ids: bool = False, cols: int = 3) -> go.Figure:
-    """Bland-Altman plot of the bridge samples: how much the two plates differ.
+    """Bland-Altman plots of the bridge samples, one panel per protein, before and after bridging.
 
-    One panel per protein (a Bland-Altman plot compares two measurements of the same quantity).
     Each point is one bridge sample: the mean of its two measurements (x) against their
-    difference, other plate minus reference (y). The solid line is the median difference:
-    the plate shift that bridging removes. The dotted lines are the limits of agreement in a
-    robust form, median ± 1.96 robust SD (1.4826 × the median absolute deviation), so one broken
-    tube does not widen them and shows up outside them. Before bridging the median lies away from
-    0; after bridging it lies on 0.
+    difference, other plate minus reference (y). The solid line is the median difference: the
+    plate shift that bridging removes. The dotted lines are robust limits of agreement, median
+    +/- 1.96 robust SD (1.4826 times the median absolute deviation), so one broken tube does not
+    widen them.
 
-    proteins : 1 to 12 proteins (Protein names). Default: three, chosen from the data: the largest
-        shift up, about no shift, and the largest shift down.
+    With the bridged table as well, each protein gets a second panel below the first, on the same
+    y-axis: after bridging the median lies on 0, and the dotted lines keep their width. Bridging
+    removes the shift between the plates; the spread of the bridge samples around it stays.
+
+    Read more in [Learn: Bridging](https://signatomics.elenastamatelou.com/learn/bridging/).
+
+    Parameters
+    ----------
+    npx : DataFrame
+        All plates in one table, before bridging.
+    proteins : list of str or DataFrame, optional
+        1 to 12 proteins, one panel each. Default: three proteins chosen from the data: the
+        largest shift up, about none (among well-measured proteins), the largest shift down.
+        A table here is read as ``after``, so ``plot_bridge_bland_altman(clean, bridged)`` works.
+    after : DataFrame, optional
+        The same data after ``bridge_plates``: adds an "after bridging" panel below each protein.
+    batch : str
+        The column that tells the plates apart, as in [`bridge_check`][signatomics.olink.bridge_check].
+    reference : str, optional
+        The plate that stays as it is. Default: the plate with the most samples.
+    exclude_warnings : bool
+        Use only bridge samples with QC status PASS.
+    show_ids : bool
+        Show sample IDs in the hover text.
+    cols : int
+        Panels per row.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    Raises
+    ------
+    ValueError
+        More than 12 proteins, or proteins without bridge samples.
+
+    See Also
+    --------
+    - [`bridge_check`][signatomics.olink.bridge_check] : the numbers behind the chart
+
+    Examples
+    --------
+    ```python
+    so.plot_bridge_bland_altman(clean)                  # before bridging
+    so.plot_bridge_bland_altman(clean, bridged)         # before and after
+    ```
     """
     from .bridge import _bridge_differences
 
+    if isinstance(proteins, pd.DataFrame):
+        after, proteins = proteins, None
     d = _bridge_differences(npx, batch=batch, reference=reference, exclude_warnings=exclude_warnings)
     ref = d.attrs["reference"]
     label = "Assay" if "Assay" in d.columns else _protein_col(d)
@@ -642,18 +964,33 @@ def plot_bridge_bland_altman(npx: pd.DataFrame, proteins=None, *, batch: str = "
     missing = [p for p in proteins if p not in set(d[label])]
     if missing:
         raise ValueError(f"Not found among the bridging-sample proteins: {', '.join(missing)}")
-    panels = [(p, d[d[label] == p]) for p in proteins]
-    d = d.assign(mean=(d["NPX_reference"] + d["NPX_plate"]) / 2)
+    stages = [("before bridging", d)]
+    if after is not None:
+        stages.append(("after bridging", _bridge_differences(after, batch=batch, reference=ref,
+                                                            exclude_warnings=exclude_warnings)))
+    stages = [(s, x.assign(mean=(x["NPX_reference"] + x["NPX_plate"]) / 2)) for s, x in stages]
     plates = list(pd.unique(d["plate"]))
     style = _plate_style([ref] + plates)
-    ncol = min(cols, len(panels))
-    rows = int(np.ceil(len(panels) / ncol))
-    fig = make_subplots(rows=rows, cols=ncol,
-                        subplot_titles=[name for name, _ in panels],
+    ncol = min(cols, len(proteins))
+    nstage = len(stages)
+    rows = int(np.ceil(len(proteins) / ncol)) * nstage
+    titles = [""] * (rows * ncol)
+    for k, name in enumerate(proteins):
+        for i, (stage, _) in enumerate(stages):
+            r = (k // ncol) * nstage + i
+            titles[r * ncol + k % ncol] = f"{name}, {stage}" if nstage > 1 else name
+    fig = make_subplots(rows=rows, cols=ncol, subplot_titles=titles,
                         horizontal_spacing=0.08, vertical_spacing=0.25 / rows)
-    for k, (name, dp) in enumerate(panels):
-        r, c = k // ncol + 1, k % ncol + 1
-        dp = d.loc[dp.index].dropna(subset=["difference"])
+    panels = []                         # (row, col, data, y-range shared by a protein's panels)
+    for k, name in enumerate(proteins):
+        parts = [x[x[label] == name].dropna(subset=["difference"]) for _, x in stages]
+        values = pd.concat([x["difference"] for x in parts])
+        lo, hi = float(values.min()), float(values.max())
+        pad = 0.15 * max(hi - lo, 0.5)
+        for i, dp in enumerate(parts):
+            panels.append(((k // ncol) * nstage + i + 1, k % ncol + 1, dp,
+                           [min(lo, 0) - pad, max(hi, 0) + pad] if nstage > 1 else None))
+    for k, (r, c, dp, yrange) in enumerate(panels):
         fig.add_hline(y=0, line=dict(color=AXIS, width=1), row=r, col=c)
         for p in plates:
             pp = dp[dp["plate"] == p]
@@ -679,8 +1016,9 @@ def plot_bridge_bland_altman(npx: pd.DataFrame, proteins=None, *, batch: str = "
                               annotation_text=f"{round(limit, 2) + 0.0:+.2f}", annotation_position=where,
                               annotation_font=dict(size=10, color=colour))
         fig.update_xaxes(title="mean of the two plates (NPX)" if r == rows else None, row=r, col=c)
-        fig.update_yaxes(title="difference (NPX)" if c == 1 else None, row=r, col=c)
-    fig.update_layout(height=330 * rows + 230, width=330 * ncol + 120, margin=dict(l=70, r=40, b=60))
+        fig.update_yaxes(title="difference (NPX)" if c == 1 else None, range=yrange, row=r, col=c)
+    fig.update_layout(height=(330 if nstage == 1 else 290) * rows + 230, width=330 * ncol + 120,
+                      margin=dict(l=70, r=40, b=60))
     return _style(fig, "Bland-Altman plot of the bridge samples, per protein",
                   [f"difference = other plate minus reference ({ref})", "solid = median difference",
                    "dotted = median ± 1.96 robust SD"])

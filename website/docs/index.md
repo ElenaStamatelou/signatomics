@@ -24,8 +24,8 @@ For wet-lab researchers and bioinformaticians.
 </div>
 
 <figure class="sg-chart sg-hero-chart" markdown>
-<div class="sg-plot" data-src="assets/figures/example_shap.json"><img src="assets/figures/example_shap.svg" alt="SHAP beeswarm on the synthetic example data: IL-17C, OSM, IL6 and TWEAK drive the prediction of case; one dot per person" loading="eager"></div>
-<figcaption markdown>Synthetic [example data](learn/example-data.md) that comes with signatomics: what predicts case. One dot per person.</figcaption>
+<div class="sg-plot" data-src="assets/figures/example_shap.json"><img src="assets/figures/example_shap.svg" alt="SHAP beeswarm on the synthetic example data: IL-17C, OSM, IL6, TWEAK and HGF drive the prediction of case; one dot per person" loading="eager"></div>
+<figcaption markdown>Based on [synthetic data](learn/example-data.md).</figcaption>
 </figure>
 
 </div>
@@ -36,8 +36,9 @@ For wet-lab researchers and bioinformaticians.
 import signatomics.olink as so
 from signatomics.signature import find_signature, explain_signature, plot_shap
 
-clean  = so.apply_qc(so.example_data(), drop_samples={"P07": "Plate 1", "P33": "Plate 2"})
-data   = so.add_sample_info(so.bridge_plates(clean), so.example_samples(), on="sample_id")
+data   = so.read_npx([so.example_npx_file(plate=1), so.example_npx_file(plate=2)])
+clean  = so.apply_qc(data)
+data   = so.add_sample_info(so.bridge_plates(clean), so.example_sample_file(), on="sample_id")
 result = find_signature(so.to_wide(data), "group", positive="case")
 plot_shap(explain_signature(result))
 ```
@@ -63,7 +64,7 @@ plot_shap(explain_signature(result))
 --8<-- "io/report-clean.svg"
 <span class="sg-card-k">Preprocessing</span>
 <span class="sg-card-t">Clean, bridged data</span>
-<span class="sg-card-s">Read, check and bridge NPX data.</span>
+<span class="sg-card-s">Read, check, bridge and explore NPX data.</span>
 <span class="sg-card-f"><code>read_npx</code> <code>apply_qc</code> <code>bridge_plates</code></span>
 </a>
 </div>

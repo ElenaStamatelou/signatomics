@@ -1,10 +1,7 @@
 """find_signature: a small set of proteins that predicts an outcome, with an honest estimate.
 
-The estimate comes from nested cross-validation. In every fold the proteins are chosen on the
-training people only (the lasso, with its own inner cross-validation picking the penalty by the
-one-standard-error rule: the sparsest model within one standard error of the best), a
-model is fitted on them, and the people left out are predicted. Nothing about the left-out
-people is used before that. The proteins that are chosen in many folds form the signature.
+The details are in the function docstrings.
+Why and how: https://signatomics.elenastamatelou.com/learn/find-signature/
 """
 
 from __future__ import annotations
@@ -24,18 +21,26 @@ from .._report import format_report, table_lines
 
 @dataclass
 class SignatureResult:
-    """Result of ``find_signature``: summary lines plus the tables behind them.
+    """Result of [`find_signature`][signatomics.signature.find_signature]. It prints as the report.
 
-    ``performance``  one row per model (and for the covariates alone, when you gave covariates):
-                     the metric averaged over all outer folds with a 95% interval that allows for
-                     the folds sharing people
-    ``proteins``     every protein chosen at least once: the share of folds that chose it
-                     (``frequency``), its mean coefficient size, and ``in_signature``
-    ``signature``    the proteins chosen in at least ``min_frequency`` of the folds
-    ``folds``        the metric of every outer fold
-    ``predictions``  the prediction for every person from the folds where the person was left out
-    ``predict(table)`` predictions for new people from the final model (fitted on everyone, on the
-                     signature proteins); only the performance table is an honest estimate
+    Only ``performance`` is an honest estimate: the final model behind ``predict`` has seen
+    everyone.
+
+    Attributes
+    ----------
+    performance : DataFrame
+        One row per model and metric: ``mean`` over the folds with ``ci_low``, ``ci_high``.
+        Binary: AUC; multiclass: AUC and balanced accuracy; continuous: Spearman r and RMSE. With
+        covariates, also the model on the covariates alone.
+    proteins : DataFrame
+        Every protein chosen at least once: ``frequency`` (share of folds),
+        ``mean_coefficient_size``, ``in_signature``.
+    signature : list
+        The proteins chosen in at least ``min_frequency`` of the folds.
+    folds : DataFrame
+        The metric of every fold.
+    predictions : DataFrame
+        Every person's prediction from the folds where the person was left out.
     """
 
     title: str = "Biomarker signature"
@@ -58,7 +63,35 @@ class SignatureResult:
         return str(self)
 
     def predict(self, table: pd.DataFrame, model: str = "regression") -> pd.Series | pd.DataFrame:
-        """Predictions for new people from the final model (proteins and covariates as columns)."""
+        """Predictions for new people from the final model, fitted on everyone with the signature proteins.
+
+        Parameters
+        ----------
+        table : DataFrame
+            New people, with the signature proteins (and covariates) as columns.
+        model : str
+            ``"regression"`` or ``"random_forest"``.
+
+        Returns
+        -------
+        Series or DataFrame
+            The predicted probability of ``positive`` (binary), of each class (multiclass), or the
+            predicted value (continuous).
+
+        Raises
+        ------
+        ValueError
+            No signature was found, or ``model`` was not run.
+        KeyError
+            A signature protein is not a column of ``table``.
+
+        Examples
+        --------
+        ```python
+        new_people = table.drop(columns="group")   # in practice: people not used to find the signature
+        result.predict(new_people)
+        ```
+        """
         if self._final is None:
             raise ValueError("No signature was found, so there is no model to predict with.")
         return self._final.predict(table, model_key(model))
@@ -165,34 +198,78 @@ def _summary(folds, models, task, label_extra=""):
 
 
 def find_signature(table: pd.DataFrame, outcome: str, *, positive=None, task: str = "auto",
-                   proteins=None, covariates=None, models=MODELS, n_splits: int = 5,
+                   proteins=None, covariates=None, models=("regression", "random_forest"), n_splits: int = 5,
                    n_repeats: int = 5, min_frequency: float = 0.5, seed: int = 0,
                    verbose: bool = True) -> SignatureResult:
-    """Find a protein signature for an outcome and estimate how well it predicts.
+    """Find a protein signature for an outcome, and estimate how well it predicts people the model has not seen.
+
+    The people are split into ``n_splits`` parts; each part in turn is left out and the rest is
+    the training part. Inside each training part the lasso (an L1 penalty) chooses the proteins,
+    its penalty set by an inner cross-validation with the one-standard-error rule. The models are
+    fitted on those proteins and predict the people left out. This is repeated ``n_repeats``
+    times with new splits. The left-out people play no part in choosing the proteins, so the
+    performance is an honest estimate. Its 95% interval allows for the folds sharing people
+    (Nadeau and Bengio's correction).
+
+    Read more in [Learn: Find a signature](https://signatomics.elenastamatelou.com/learn/find-signature/).
 
     Parameters
     ----------
-    table : the analysis table from ``to_wide`` (one row per sample, one column per protein, your
-        sample information included).
-    outcome : the column to predict. Two classes (binary), three or more classes (multiclass) or
-        a number (continuous); ``task="auto"`` decides from the column.
-    positive : binary only, required: the class to predict, e.g. ``"T2DM"``. Predictions are the
-        probability of this class.
-    task : ``"auto"`` (default), ``"binary"``, ``"multiclass"`` or ``"continuous"``.
-    proteins : the protein columns; default from ``to_wide``.
-    covariates : columns that go into every model next to the proteins (e.g. ``["age", "sex"]``)
-        and are never chosen or dropped. The report then also gives the model on the covariates
-        alone: the proteins add what the gap between the two shows.
-    models : ``"regression"`` (logistic regression; ridge regression for a number) and
-        ``"random_forest"`` (random forest). Both are reported; no model is picked as the best.
-        The names before version 0.2.0, ``"linear"`` and ``"forest"``, still work.
-    n_splits, n_repeats : outer folds and repeats (default 5 x 5 = 25 folds).
-    min_frequency : a protein belongs to the signature when at least this share of the folds chose
-        it (default 0.5).
-    seed : makes the folds reproducible.
-    verbose : print the report.
+    table : DataFrame
+        The analysis table from ``to_wide``, or any table with ``proteins`` given.
+    outcome : str
+        The column to predict: two classes (binary), three or more (multiclass) or a number
+        (continuous). People without a value are left out and counted.
+    positive : str, optional
+        The class to predict, e.g. ``"case"``; required for a binary outcome. Predictions are the probability of this class.
+    task : str
+        ``"binary"``, ``"multiclass"`` or ``"continuous"``. ``"auto"`` decides from the column (a
+        number with more than 5 values is continuous).
+    proteins : list of str, optional
+        The protein columns. Default: from ``to_wide``.
+    covariates : list of str, optional
+        Columns that go into every model next to the proteins, e.g. ``["age", "sex"]``. They are
+        never chosen or dropped. The report then also gives the model on the covariates alone.
+    models : tuple of str
+        ``"regression"``: logistic regression (ridge regression for a number). ``"random_forest"``:
+        random forest. Both are reported; none is picked as the best. The names before 0.2.0,
+        ``"linear"`` and ``"forest"``, still work.
+    n_splits : int
+        Outer folds.
+    n_repeats : int
+        Repeats of the outer folds (5 x 5 = 25 folds).
+    min_frequency : float
+        A protein belongs to the signature when at least this share of the folds chose it.
+    seed : int
+        Makes the folds the same every time.
+    verbose : bool
+        Print the report.
 
-    Returns a ``SignatureResult``.
+    Returns
+    -------
+    SignatureResult
+        The signature, its honest performance and the tables behind it.
+
+    Raises
+    ------
+    KeyError
+        The outcome or a covariate is not a column of the table.
+    ValueError
+        A binary outcome without ``positive``; a class smaller than ``n_splits``; or too few people.
+
+    See Also
+    --------
+    - [`explain_signature`][signatomics.signature.explain_signature] : how each protein moves a prediction
+    - [`protein_contributions`][signatomics.signature.protein_contributions] : check the signature
+    - [`plot_signature_performance`][signatomics.signature.plot_signature_performance] : draw the result
+
+    Examples
+    --------
+    ```python
+    from signatomics.signature import find_signature
+    result = find_signature(table, "group", positive="case")
+    result.signature
+    ```
     """
     models = tuple(model_key(m) for m in ([models] if isinstance(models, str) else models))
     data, P, C, y, task, classes, covariates, info = prepare_xy(

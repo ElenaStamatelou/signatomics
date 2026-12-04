@@ -485,25 +485,158 @@ def _tidy_sample_ids(ids: pd.Series) -> pd.Series:
 
 def read_npx(path, *, sep: str | None = None, column_map: dict | None = None,
              verbose: bool = True) -> pd.DataFrame:
-    """Read an Olink export (csv/txt/tsv, Excel or parquet; long or wide) into a standard table.
+    """Read an NPX file into the standard table, in long format.
 
-    One row per sample and protein. Older *wide* exports (NPX Manager style) are recognised
-    automatically and converted. Column names are made standard (e.g. ``PlateLOD`` -> ``LOD``,
-    ``SampleQC`` -> ``QC_Warning``), sample IDs are kept as text, numbers written as text
-    (decimal commas, percentages, "No Data") become numbers, and true/false words in other
-    languages (``VERO``/``FALSO``, ``WAHR``/``FALSCH``, ...) become True/False.
+    It reads ``.csv``, ``.txt`` and ``.tsv`` files, ``.xlsx`` and ``.xls`` files, and ``.parquet``
+    files. It handles the current long layout and older wide exports in the NPX Manager style, where
+    proteins sit side by side with a header block (Panel, Assay, Uniprot ID, OlinkID) and a bottom
+    block (LOD, Missing Data freq., Plate LOD, ...). Wide files are converted to the long layout.
+    The reader uses fixed rules, with no AI and no internet, so the same file always gives the same
+    table.
+
+    What it handles for you:
+
+    - column names in their different spellings become standard names (``PlateLOD`` and ``LODNPX``
+      become ``LOD``, ``SampleQC`` becomes ``QC_Warning``, ``Sample_ID`` becomes ``SampleID``, ...);
+    - sample IDs are read as text (``058`` stays ``058``);
+    - numbers written as text: decimal commas (``0,5``), percentages (``100%`` becomes 1.0), and
+      "No Data", "NA", "-", ... become empty;
+    - true/false in other languages (``VERO``/``FALSO``, ``WAHR``/``FALSCH``, ``WAAR``/``ONWAAR``,
+      ...) become True/False;
+    - text files in UTF-8 or Latin-1; separators comma, semicolon, tab or ``|``;
+    - control samples and control assays are counted in the report; ``apply_qc`` removes them.
+
+    Read more in [Learn: Data import](https://signatomics.elenastamatelou.com/learn/data-import/).
 
     Parameters
     ----------
-    path : file to read.
-    sep : column separator for text files; detected automatically when not given.
-    column_map : your own renames for unusual files, e.g. ``{"Patient": "SampleID"}``.
-    verbose : print the reading report.
+    path : str, Path or list
+        The file to read, or a list of files (for example one per plate). Several files are
+        read one by one and stacked into one table; the report lists each file.
+    sep : str, optional
+        Column separator of a text file. Detected when ``None``.
+    column_map : dict, optional
+        Your own renames for unusual files, e.g. ``{"Patient": "SampleID"}``.
+    verbose : bool
+        Print the reading report.
 
     Returns
     -------
-    pandas.DataFrame. The reading report (what was changed) is in ``df.attrs["read_report"]``.
+    DataFrame
+        The standard table (below). The reading report is in ``df.attrs["read_report"]`` (a list
+        of lines).
+
+    Raises
+    ------
+    FileNotFoundError
+        A file does not exist.
+    ValueError
+        An empty list was given, or a needed column (sample ID, protein, value) is missing. The message lists the file's
+        columns and suggests a ``column_map`` to copy.
+
+    See Also
+    --------
+    - [`example_npx_file`][signatomics.olink.example_npx_file] : the synthetic example files
+    - [`qc_report`][signatomics.olink.qc_report] : check the quality next
+
+    Notes
+    -----
+    **Warnings in the reading report.** The report warns, without stopping, about:
+
+    - numbers damaged by a spreadsheet's thousands separator (e.g. ``1.205.603``), and NPX
+      values far outside the usual range;
+    - a ``SampleID`` column that seems to hold something else (each ID has only a few of the
+      proteins), with the columns that may hold the sample IDs. ``column_map={"SampleName":
+      "SampleID"}`` then keeps the file's own column as ``SampleID_in_file``;
+    - a ``Sample_Type`` column holding groups (such as ``AD``, ``HC``): it is kept as sample
+      information;
+    - ``LOD`` or ``MissingFreq`` columns that are empty: they are left out;
+    - missing optional columns (``LOD``, ``PlateID``, ``QC_Warning``), with what each is needed
+      for.
+
+    **The standard table.** Every function reads and returns this table: one row per sample and
+    protein.
+
+    | Column | What it holds | Always there? |
+    |---|---|---|
+    | ``SampleID`` | the sample ID as text, as in the file (spaces at the ends removed) | yes |
+    | ``NPX`` | the value (log2 scale); older exports may hold ``Ct`` or ``Quantified_value`` | yes (one of the three) |
+    | ``Assay`` and/or ``OlinkID`` | the protein: name (``IL8``) and/or Olink's ID (``OID00471``) | at least one |
+    | ``UniProt`` | UniProt ID of the protein | if in the file |
+    | ``Panel``, ``Panel_Version`` | the Olink panel | if in the file |
+    | ``PlateID`` | the plate the sample was measured on | if in the file |
+    | ``Index``, ``WellID`` | position of the measurement; tells repeats of a sample apart | if in the file |
+    | ``QC_Warning`` | QC status per measurement (``PASS`` / ``WARN`` / ``FAIL``) | if in the file |
+    | ``Assay_Warning`` | protein quality flag | if in the file |
+    | ``LOD``, ``MaxLOD`` | limit of detection (per protein, often per plate), in NPX | if in the file |
+    | ``MissingFreq`` | share of samples below the LOD, 0-1 | if in the file |
+    | ``SampleType``, ``AssayType`` | marks control samples and control assays | if in the file |
+    | any other column | kept unchanged | |
+
+    Later steps add ``sample`` and your sample information (``add_sample_info``), and
+    ``NPX_unbridged``, ``LOD_unbridged`` and ``Bridge_adjustment`` (``bridge_plates``).
+
+    Examples
+    --------
+    ```python
+    npx = so.read_npx(so.example_npx_file(plate=1))     # the synthetic example, plate 1
+
+    # several plates: give a list of files
+    npx = so.read_npx([so.example_npx_file(plate=1), so.example_npx_file(plate=2)])
+    ```
     """
+    files = list(path) if isinstance(path, (list, tuple)) else [path]
+    if not files:
+        raise ValueError("read_npx got an empty list: give one file or a list of files.")
+    parts, report = [], []
+    for one in files:
+        df, lines = _read_one_file(Path(one), sep, column_map)
+        if len(files) > 1:
+            report.append(f"file: {Path(one).name}")
+            report.extend("  " + line for line in lines)
+        else:
+            report.extend(lines)
+        parts.append(df)
+    df = pd.concat(parts, ignore_index=True) if len(parts) > 1 else parts[0]
+    name = Path(files[0]).name if len(files) == 1 else f"{len(files)} files"
+
+    prot = "Assay" if "Assay" in df.columns else "OlinkID"
+    typical, total = df.groupby("SampleID")[prot].nunique().median(), df[prot].nunique()
+    if typical < 0.5 * total:
+        other = {c: df[c].nunique() for c in df.columns
+                 if "sample" in str(c).lower() and c not in ("SampleID", "SampleType")}
+        report.append(
+            f"WARNING a typical sample ID has only {typical:g} of the {total} proteins: SampleID may hold "
+            f"something else" + (". Columns that may hold the sample IDs: "
+                                 + ", ".join(f"{c} ({n} values)" for c, n in other.items())
+                                 + f"; for example read_npx(..., column_map={{'{next(iter(other))}': 'SampleID'}})"
+                                 if other else ""))
+    runs = df.drop_duplicates([c for c in ("SampleID", "Index", "PlateID") if c in df.columns])
+    protein_col = "Assay" if "Assay" in df.columns else "OlinkID"
+    n_ids, n_assays, n_runs = df["SampleID"].nunique(), df[protein_col].nunique(), len(runs)
+    n_plates = df["PlateID"].nunique() if "PlateID" in df.columns else None
+    plates = f", on {n_plates} plates" if n_plates and n_plates > 1 else ""
+    def n(k, word):
+        return f"{k} {word}" + ("" if k == 1 else "s")
+    shape = (f"{n(n_runs, 'sample')} x {n(n_assays, 'protein')}" if n_runs == n_ids
+             else f"{n(n_runs, 'measurement')} x {n(n_assays, 'protein')} ({n_ids} samples, some measured twice)")
+    if "SampleType" in df.columns and n_runs == n_ids:
+        n_ctrl = runs.loc[_is_control_type(runs["SampleType"]), "SampleID"].nunique()
+        if n_ctrl:
+            shape = f"({n(n_ids - n_ctrl, 'sample')} + {n(n_ctrl, 'control')}) x {n(n_assays, 'protein')}"
+    report.append(f"result: {n(len(df), 'row')} = {shape}{plates}"
+                  if len(df) == n_runs * n_assays
+                  else f"result: {n(len(df), 'row')}: {shape}{plates}")
+
+    df = df.reset_index(drop=True)
+    df.attrs["read_report"] = report
+    if verbose:
+        print(format_report(f"Data import: {name}", report))
+    return df
+
+
+def _read_one_file(path: Path, sep, column_map):
+    """Read one NPX file: the standard table and the lines of its reading report."""
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"File not found: {path}")
@@ -549,36 +682,4 @@ def read_npx(path, *, sep: str | None = None, column_map: dict | None = None,
         if n_ctrl:
             report.append(f"internal control assays: {n_ctrl} (marked in AssayType)")
 
-    prot = "Assay" if "Assay" in df.columns else "OlinkID"
-    typical, total = df.groupby("SampleID")[prot].nunique().median(), df[prot].nunique()
-    if typical < 0.5 * total:
-        other = {c: df[c].nunique() for c in df.columns
-                 if "sample" in str(c).lower() and c not in ("SampleID", "SampleType")}
-        report.append(
-            f"WARNING a typical sample ID has only {typical:g} of the {total} proteins: SampleID may hold "
-            f"something else" + (". Columns that may hold the sample IDs: "
-                                 + ", ".join(f"{c} ({n} values)" for c, n in other.items())
-                                 + f"; for example read_npx(..., column_map={{'{next(iter(other))}': 'SampleID'}})"
-                                 if other else ""))
-    runs = df.drop_duplicates([c for c in ("SampleID", "Index", "PlateID") if c in df.columns])
-    protein_col = "Assay" if "Assay" in df.columns else "OlinkID"
-    n_ids, n_assays, n_runs = df["SampleID"].nunique(), df[protein_col].nunique(), len(runs)
-    n_plates = df["PlateID"].nunique() if "PlateID" in df.columns else None
-    plates = f", on {n_plates} plates" if n_plates and n_plates > 1 else ""
-    def n(k, word):
-        return f"{k} {word}" + ("" if k == 1 else "s")
-    shape = (f"{n(n_runs, 'sample')} x {n(n_assays, 'protein')}" if n_runs == n_ids
-             else f"{n(n_runs, 'measurement')} x {n(n_assays, 'protein')} ({n_ids} samples, some measured twice)")
-    if "SampleType" in df.columns and n_runs == n_ids:
-        n_ctrl = runs.loc[_is_control_type(runs["SampleType"]), "SampleID"].nunique()
-        if n_ctrl:
-            shape = f"({n(n_ids - n_ctrl, 'sample')} + {n(n_ctrl, 'control')}) x {n(n_assays, 'protein')}"
-    report.append(f"result: {n(len(df), 'row')} = {shape}{plates}"
-                  if len(df) == n_runs * n_assays
-                  else f"result: {n(len(df), 'row')}: {shape}{plates}")
-
-    df = df.reset_index(drop=True)
-    df.attrs["read_report"] = report
-    if verbose:
-        print(format_report(f"Data import: {path.name}", report))
-    return df
+    return df, report

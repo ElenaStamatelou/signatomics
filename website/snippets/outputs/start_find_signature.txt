@@ -4,8 +4,8 @@ Biomarker signature: group = case
   method                   nested cross-validation (5 folds x 5 repeats)
   selection                lasso, inside each training fold
   performance              AUC (95% interval)
-    logistic regression   0.94   0.83 to 1.00
-    random forest         0.93   0.83 to 1.00
+    logistic regression   0.96   0.88 to 1.00
+    random forest         0.96   0.92 to 1.00
   signature (>=50% folds)  2 proteins
     IL-17C   100%
-    OSM       88%
+    OSM      100%

@@ -7,10 +7,10 @@ one that acts (returns a new table). Tables found while looking are inside the l
                                         wide layout)
 2. Match samples   ``add_sample_info``  attach a sample list (clinical data), report what did not
                                         match
-3. Check quality   ``qc_report``        look: warnings, empty, repeats, bridging samples, detection
+3. Check quality   ``qc_report``        look: warnings, empty, repeats, bridge samples, detection
                                         limit (per group), odd samples, group mixed up with plate
                    ``apply_qc``         act: remove low-quality data, every removal reported
-4. Bridge plates   ``bridge_check``     look: the plate difference on the bridging samples, and the
+4. Bridge plates   ``bridge_check``     look: the plate difference on the bridge samples, and the
                                         shift per protein and plate (``.factors``)
                    ``bridge_plates``    act: put every plate on the scale of the reference plate
 5. Analysis table  ``to_wide``        one row per sample, one column per protein, sample information
@@ -20,15 +20,16 @@ Charts (Plotly): step 3 ``plot_below_lod``, ``plot_npx_strip``, ``plot_group_by_
 ``plot_sample_qc``; step 4 ``plot_bridge_shift``, ``plot_bridge_bland_altman``, ``plot_bridge_scatter``,
 ``plot_bridge_pca``.
 
-To try it all without a file of your own: ``example_file()`` (a synthetic NPX file),
-``example_data()`` (the same data as a table) and ``example_samples()`` (its sample information).
+To try it all without files of your own: ``example_npx_file(plate=1)`` and
+``example_npx_file(plate=2)`` (synthetic NPX files) and ``example_sample_file()`` (their sample
+information).
 
 What the look functions return: ``QCReport`` and ``BridgeCheck``.
 """
 
 from .bridge import BridgeCheck, bridge_check, bridge_plates
 from .wide import to_wide
-from .example import example_data, example_file, example_samples
+from .example import example_npx_file, example_sample_file
 from .plots import (plot_below_lod, plot_bridge_bland_altman, plot_bridge_pca, plot_bridge_scatter,
                     plot_bridge_shift,
                     plot_group_by_plate, plot_npx_strip, plot_sample_qc)
@@ -48,7 +49,7 @@ __all__ = [
     # 5. analysis table
     "to_wide",
     # data to try it on
-    "example_file", "example_data", "example_samples",
+    "example_npx_file", "example_sample_file",
     # results of the look functions
     "QCReport", "BridgeCheck",
 ]

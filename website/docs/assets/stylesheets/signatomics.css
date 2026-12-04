@@ -149,7 +149,7 @@ body { background: var(--sg-paper); }
 .md-typeset ol.sg-route li { display: flex; align-items: center; gap: 0.45em; margin: 0; color: var(--sg-muted); }
 .md-typeset ol.sg-route li + li::before { content: ""; width: 1.4em; height: 1.5px; background: var(--sg-rule); margin: 0 0.45em; }
 .md-typeset ol.sg-route .dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--sg-edge); flex: none; }
-.md-typeset ol.sg-route li.done .dot { background: var(--sg-accent); border-color: var(--sg-accent); }
+.md-typeset ol.sg-route li.done .dot, .md-typeset ol.sg-route li.here .dot { background: var(--sg-accent); border-color: var(--sg-accent); }
 .md-typeset ol.sg-route li.here { color: var(--sg-ink); font-weight: 600; }
 .md-typeset ol.sg-route li.here .dot { box-shadow: 0 0 0 3px var(--sg-accent-soft); }
 .md-typeset ol.sg-route a { color: inherit; }
@@ -225,7 +225,7 @@ body { background: var(--sg-paper); }
 
 /* Structure plan 17 Nov 2026 (site_audit/2026-11-17/PLAN.md) ------------------------------- */
 /* report lines (output boxes) wrap instead of running off the box; code keeps its layout */
-.md-typeset .sg-example pre > code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.md-typeset .sg-example pre > code { white-space: pre; overflow-wrap: normal; overflow-x: auto; }
 /* reference tables: code in a cell may wrap, so the meaning column gets the room */
 .md-typeset table:not([class]) td code { white-space: normal; word-break: normal; overflow-wrap: normal; }
 .md-typeset table:not([class]) td:first-child code { white-space: nowrap; }
@@ -322,3 +322,13 @@ body { background: var(--sg-paper); }
   .md-typeset ul.sg-why { grid-template-columns: minmax(0, 1fr); }
 }
 .md-typeset ul.sg-why .sg-why-icon { flex: none; width: 1.3rem; height: 1.3rem; color: var(--sg-accent); margin-top: 0.05rem; }
+
+/* UX review 3 Dec 2026 -------------------------------------------------------------------- */
+/* wide charts (NPX strip, volcano pair) keep a readable width on a phone and scroll sideways */
+.sg-wide .sg-plot { overflow-x: auto; }
+.sg-wide .sg-plot > img, .sg-wide .sg-plot-live { min-width: 640px; }
+/* stats and machine-learning lessons: eyebrow and route dots in the section colour */
+.md-content:has(.sg-io.io-stat) .md-typeset .eyebrow,
+.md-content:has(.sg-io.io-stat) .md-typeset ol.sg-route { --sg-accent: var(--sg-stat); --sg-accent-soft: var(--sg-stat-soft); }
+.md-content:has(.sg-io.io-ml) .md-typeset .eyebrow,
+.md-content:has(.sg-io.io-ml) .md-typeset ol.sg-route { --sg-accent: var(--sg-ml); --sg-accent-soft: var(--sg-ml-soft); }

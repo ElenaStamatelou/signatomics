@@ -3,7 +3,7 @@
 All notable changes to signatomics. Versions follow [semantic versioning](https://semver.org/):
 before 1.0, a minor version (0.x) may change how existing functions behave.
 
-## 0.2.0 (not released yet)
+## 0.2.0 (2026-12-04)
 
 ### New
 - **SHAP values for a signature:** `explain_signature(result)` explains every prediction of
@@ -12,11 +12,32 @@ before 1.0, a minor version (0.x) may change how existing functions behave.
   regression model; TreeSHAP for the random forest. No extra package needed.
 - **`plot_shap`**: the SHAP summary (beeswarm), one row per protein, one dot per person, coloured by
   protein level.
+- **Exploratory data analysis (`signatomics.eda`)**, a new module:
+  - `plot_pca` and `pca`: a principal component analysis of all proteins, coloured by any column
+    of the sample information (groups or a colour scale), optionally with the heaviest proteins
+    as arrows.
+  - `plot_proteins`: one panel per protein, the groups side by side, as split violins (two
+    groups, one half each), violins or box plots. Takes a list of proteins, a `compare_groups`
+    result (its FDR hits, with the FDR in each title) or a `find_signature` result.
+- **`read_npx` reads a list of files**, for example one per plate, into one table:
+  `read_npx(["plate1.csv", "plate2.csv"])`. The report lists each file.
 - **`plot_npx_strip(max_below_lod=0.75)`**: proteins below the detection limit in more than 75% of
   the values get a light crimson band and a crimson name; every protein's share below the LOD is in
   the hover text. `max_below_lod=None` turns it off.
 
 ### Changed
+- **Example data in two files, like a real study:** `example_npx_file(plate=1)` /
+  `example_npx_file(plate=2)` give the NPX file of each plate, and `example_sample_file()` gives the
+  sample information file. They replace `example_file`, `example_data` and `example_samples`:
+  `read_npx([example_npx_file(plate=1), example_npx_file(plate=2)])` gives the old `example_data()`.
+- **Example data**: the two built-in outliers, P07 and P33, now read 1.5 NPX low on every protein
+  (was 5), so they no longer squeeze the other samples in charts. `qc_report` flags P07;
+  `bridge_check` flags P33 as a bridge sample that shifts differently.
+- **`plot_bridge_bland_altman`**: takes the bridged table as well, `plot_bridge_bland_altman(clean,
+  bridged)`: one panel per protein before bridging and one below it after, on the same y-axis.
+- **`plot_bridge_pca`**: both panels now use the PCA fitted before bridging and the same axes, so
+  the lines between a sample's two measurements visibly shrink after bridging. Each plate gets an
+  outline holding 95% of its samples (robust to one odd sample).
 - **Model names:** `models=("regression", "random_forest")` in `find_signature` and the checks. The
   report says "logistic regression", "ridge regression" or "random forest". The old names
   `"linear"` and `"forest"` still work and give a `FutureWarning`.
@@ -39,7 +60,8 @@ before 1.0, a minor version (0.x) may change how existing functions behave.
   in every report, docstring and page ("sample metadata" before).
 - **"Protein"** replaces "assay" in every report and chart text (Olink's `Assay` column keeps its name).
 - **`plot_npx_strip`:** proteins are sorted by median NPX by default (`order="median"`); the LOD is a
-  short crimson dash.
+  short crimson dash, the same length for any number of groups.
+- **`apply_qc(drop_proteins=[...])`:** remove proteins you chose, by name or OlinkID.
 - **Charts:** one style for every chart (palette, light grid, direct labels); the volcano plot, ROC
   curve, selection frequency, sample QC and bridging charts were redrawn.
 
@@ -47,7 +69,13 @@ before 1.0, a minor version (0.x) may change how existing functions behave.
 - New home page: machine learning first, with a SHAP chart of the synthetic example data.
 - "Your first analysis" (Start) goes from the NPX file to a volcano plot and a signature with SHAP;
   outliers are checked and kept.
+- New lesson "Data exploration" (PCA), the last preprocessing step. Compare groups shows the
+  proteins as split violins; Quality control shows every value per protein by group.
+- The lessons keep the outliers P07 and P33: they are looked at, not removed. Removing samples or
+  proteins is shown as an option.
 - Every lesson opens with an in/out strip: what goes in, the function, what comes out.
+- The PAD000040 example now opens with what the study shows, keeps every sample (249 too), adds
+  data exploration (strip and PCA) and violins of the proteins found; side notes in closed boxes.
 - Charts recolour in dark mode.
 
 ### Tests

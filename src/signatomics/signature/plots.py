@@ -16,13 +16,44 @@ from .find import SignatureResult
 _MODEL_COLOR = {"regression": SERIES[0], "random_forest": SERIES[1]}
 
 
-def plot_signature_performance(result: SignatureResult) -> go.Figure:
-    """How well the signature predicts people it has not seen.
+# middle of the SHAP colour scale: a grey that stays visible on white and on the dark theme
+# (not in charts.js DARK swaps, so it is not darkened there)
+SHAP_MID = "#a3a5b0"
 
-    Binary outcome: the ROC curve of every model (line = the mean over the repeats of the
-    cross-validation, band = their range), with its AUC written next to it. A number: observed
-    against predicted for the first repeat. Predictions come from the folds in which the person
-    was left out.
+
+def plot_signature_performance(result: SignatureResult) -> go.Figure:
+    """How well the signature predicts.
+
+    Binary: the ROC curve of each model (line: the mean over the repeats; band: their range).
+    Continuous: predicted against observed.
+
+    Read more in [Learn: Find a signature](https://signatomics.elenastamatelou.com/learn/find-signature/).
+
+    Parameters
+    ----------
+    result : SignatureResult
+        The result of ``find_signature``.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    Raises
+    ------
+    ValueError
+        An outcome with more than two classes: read ``result.performance`` instead.
+
+    See Also
+    --------
+    - [`find_signature`][signatomics.signature.find_signature] : the result to draw
+
+    Examples
+    --------
+    ```python
+    from signatomics.signature import plot_signature_performance
+    plot_signature_performance(result)
+    ```
     """
     pr = result.predictions
     fig = go.Figure()
@@ -80,9 +111,38 @@ def plot_signature_performance(result: SignatureResult) -> go.Figure:
 
 
 def plot_selection_frequency(result: SignatureResult, *, top: int = 15) -> go.Figure:
-    """How often each protein was chosen: the share of the outer folds, strongest first.
+    """How often each protein was chosen over the folds; signature proteins are coloured.
 
-    Navy = in the signature; the dotted line is the signature threshold (``min_frequency``)."""
+    Read more in [Learn: Find a signature](https://signatomics.elenastamatelou.com/learn/find-signature/).
+
+    Parameters
+    ----------
+    result : SignatureResult
+        The result of ``find_signature``.
+    top : int
+        The number of proteins shown.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    Raises
+    ------
+    ValueError
+        No protein was chosen in any fold.
+
+    See Also
+    --------
+    - [`find_signature`][signatomics.signature.find_signature] : the result to draw
+
+    Examples
+    --------
+    ```python
+    from signatomics.signature import plot_selection_frequency
+    plot_selection_frequency(result)
+    ```
+    """
     p = result.proteins.head(top).iloc[::-1]
     if p.empty:
         raise ValueError("No protein was chosen in any fold.")
@@ -109,7 +169,37 @@ def plot_selection_frequency(result: SignatureResult, *, top: int = 15) -> go.Fi
 
 
 def plot_curve(check: CheckResult) -> go.Figure:
-    """The learning curve or the selection curve: performance with its 95% interval."""
+    """The result of ``learning_curve`` or ``selection_curve``, with its 95% interval.
+
+    Read more in [Learn: Check the signature](https://signatomics.elenastamatelou.com/learn/check-signature/).
+
+    Parameters
+    ----------
+    check : CheckResult
+        The result of ``learning_curve`` or ``selection_curve``.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    Raises
+    ------
+    ValueError
+        ``check`` is not the result of ``learning_curve`` or ``selection_curve``.
+
+    See Also
+    --------
+    - [`learning_curve`][signatomics.signature.learning_curve] : a result to draw
+    - [`selection_curve`][signatomics.signature.selection_curve] : a result to draw
+
+    Examples
+    --------
+    ```python
+    from signatomics.signature import learning_curve, plot_curve
+    plot_curve(learning_curve(result))
+    ```
+    """
     t = check.table.reset_index(drop=True)
     if "fraction" in t.columns:
         x, xt, title = t["n_train"], "people in the training part of each fold", "Learning curve"
@@ -135,7 +225,36 @@ def plot_curve(check: CheckResult) -> go.Figure:
 
 
 def plot_contributions(check: CheckResult) -> go.Figure:
-    """What each protein adds: its value alone and the panel without it, strongest first."""
+    """The result of ``protein_contributions``: each protein alone, and the panel without it.
+
+    Read more in [Learn: Check the signature](https://signatomics.elenastamatelou.com/learn/check-signature/).
+
+    Parameters
+    ----------
+    check : CheckResult
+        The result of ``protein_contributions``.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    Raises
+    ------
+    ValueError
+        ``check`` is not the result of ``protein_contributions``.
+
+    See Also
+    --------
+    - [`protein_contributions`][signatomics.signature.protein_contributions] : the result to draw
+
+    Examples
+    --------
+    ```python
+    from signatomics.signature import plot_contributions, protein_contributions
+    plot_contributions(protein_contributions(result))
+    ```
+    """
     t = check.table
     if "alone" not in t.columns:
         raise ValueError("plot_contributions draws the result of protein_contributions.")
@@ -179,13 +298,42 @@ def _swarm(x: np.ndarray, width: float = 0.38, bins: int = 60) -> np.ndarray:
 
 
 def plot_shap(shap: ShapResult, *, max_display: int = 12, only_signature: bool = True) -> go.Figure:
-    """The SHAP summary (beeswarm): one row per protein, one dot per person.
+    """The result of ``explain_signature``: one row per protein, one dot per person (a beeswarm).
 
-    x = the SHAP value: how far the protein moved that person's prediction (right = towards the
-    outcome). Colour = the person's level of that protein (blue low, crimson high). Rows are sorted
-    by the mean size of the values, the most important at the top. Covariates are marked.
-    ``only_signature`` shows the signature proteins and the covariates; ``False`` adds every protein
-    chosen in at least one fold.
+    Right of the line pushes the prediction towards the positive class (or a higher value); the
+    colour is the protein level, from low to high.
+
+    Read more in [Learn: Find a signature](https://signatomics.elenastamatelou.com/learn/find-signature/).
+
+    Parameters
+    ----------
+    shap : ShapResult
+        The result of ``explain_signature``.
+    max_display : int
+        The number of rows shown.
+    only_signature : bool
+        Show only the signature proteins. ``False`` adds every protein chosen in at least one fold.
+
+    Returns
+    -------
+    plotly.graph_objects.Figure
+        The chart.
+
+    Raises
+    ------
+    ValueError
+        The signature is empty.
+
+    See Also
+    --------
+    - [`explain_signature`][signatomics.signature.explain_signature] : the result to draw
+
+    Examples
+    --------
+    ```python
+    from signatomics.signature import explain_signature, plot_shap
+    plot_shap(explain_signature(result))
+    ```
     """
     imp = shap.importance
     if only_signature:
@@ -211,7 +359,7 @@ def plot_shap(shap: ShapResult, *, max_display: int = 12, only_signature: bool =
     fig = go.Figure(go.Scatter(
         x=np.concatenate(xs), y=np.concatenate(ys), mode="markers", text=texts,
         hovertemplate="%{text}<extra></extra>", showlegend=False,
-        marker=dict(size=6, color=np.concatenate(cs), colorscale=[[0, UP], [0.5, FAINT], [1, DOWN]],
+        marker=dict(size=6, color=np.concatenate(cs), colorscale=[[0, UP], [0.5, SHAP_MID], [1, DOWN]],
                     cmin=0, cmax=1, opacity=0.85, line=dict(width=0),
                     colorbar=dict(title=dict(text="level", side="right", font=dict(size=12, color=INK)),
                                   tickvals=[0, 1], ticktext=["low", "high"], thickness=10, len=0.5,

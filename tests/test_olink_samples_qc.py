@@ -235,10 +235,22 @@ def test_samples_without_group_are_not_a_group(npx, sample_list):
 
 def test_add_sample_info_counts_controls_apart():
     import signatomics.olink as so
-    data = so.read_npx(so.example_file(), verbose=False)
-    out = so.add_sample_info(data, so.example_samples(1), on="sample_id", verbose=False)
+    data = so.read_npx(so.example_npx_file(plate=1), verbose=False)
+    out = so.add_sample_info(data, so.example_sample_file(), on="sample_id", verbose=False)
     report = out.attrs["sample_report"]
     assert "[ok] matched: 40/40 sample IDs" in report
     assert "control samples: 8 (no sample information)" in report
     assert not any(line.startswith(("WARNING", "[!]")) for line in report)
     assert len(out) == len(data)
+
+
+def test_apply_qc_drop_proteins():
+    import signatomics.olink as so
+    data = so.read_npx(so.example_npx_file(plate=1), verbose=False)
+    oid = data.loc[data["Assay"] == "IL8", "OlinkID"].iloc[0]
+    out = so.apply_qc(data, drop_proteins=["IL2", oid, "nope"], verbose=False)
+    assert not out["Assay"].isin(["IL2", "IL8"]).any()
+    assert out["Assay"].nunique() == 90                    # 92 in the example, minus 2
+    lines = out.attrs["qc_applied"]
+    assert any("2 proteins (your choice, drop_proteins): IL2, IL8" in l for l in lines)
+    assert any("not found: nope" in l for l in lines)

@@ -3,5 +3,5 @@ Group comparison: case vs control (Welch's t-test)
   samples     20 control, 19 case
   tested      92 proteins
   FDR < 0.05  2/92 proteins
-    IL-17C   +1.60 NPX   FDR 0.0069
-    OSM      +1.33 NPX   FDR 0.014
+    IL-17C   +1.43 NPX   FDR 7.1e-05
+    OSM      +1.15 NPX   FDR 7.8e-05

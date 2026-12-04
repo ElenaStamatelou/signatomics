@@ -30,21 +30,53 @@ def _interval(r: float, n: int, method: str, level: float) -> tuple[float, float
 
 def correlate(table: pd.DataFrame, variable: str, *, method: str = "spearman", proteins=None,
               alpha: float = 0.05, level: float = 0.95, verbose: bool = True) -> StatsResult:
-    """Correlate NPX with a continuous variable, protein by protein, with an FDR over the panel.
+    """Correlate NPX with a continuous variable, protein by protein.
+
+    Read more in [Learn: Correlate](https://signatomics.elenastamatelou.com/learn/correlate/).
 
     Parameters
     ----------
-    table : the analysis table from ``to_wide``, or any table with ``proteins=`` given.
-    variable : the column with the continuous variable, e.g. ``"hba1c"``. Samples without a
-        value are left out and counted in the report.
-    method : ``"spearman"`` (default) or ``"pearson"``.
-    proteins : the protein columns; default ``table.attrs["proteins"]`` from ``to_wide``.
-    alpha : the FDR level used in the report (default 0.05).
-    level : confidence level of the intervals (default 0.95).
-    verbose : print the report.
+    table : DataFrame
+        The analysis table from ``to_wide``, or any table with ``proteins`` given.
+    variable : str
+        The column with the continuous variable, e.g. ``"age"``. Samples without a value are left
+        out and counted.
+    method : str
+        ``"spearman"``: any rising or falling relation, robust to extreme values. ``"pearson"``: a
+        straight-line relation.
+    proteins : list of str, optional
+        The protein columns. Default: from ``to_wide``.
+    alpha : float
+        The FDR level used in the report.
+    level : float
+        The level of the intervals.
+    verbose : bool
+        Print the report.
 
-    Returns a ``StatsResult`` with the summary ``lines`` and the tables ``table`` (per protein:
-    ``n``, ``r`` with ``ci_low`` / ``ci_high``, ``p``, ``fdr``; sorted by p) and ``not_tested``.
+    Returns
+    -------
+    StatsResult
+        ``.table`` per protein: ``n``, ``r`` with ``ci_low`` / ``ci_high`` (Fisher's z; for
+        Spearman with the Bonett-Wright standard error), ``p``, ``fdr``.
+
+    Raises
+    ------
+    KeyError
+        ``variable`` is not a column of the table.
+    ValueError
+        An unknown ``method``, fewer than 3 numbers in ``variable``, or no protein that could be tested.
+
+    See Also
+    --------
+    - [`plot_volcano`][signatomics.stats.plot_volcano] : draw the result
+    - [`compare_groups`][signatomics.stats.compare_groups] : groups instead of a number
+
+    Examples
+    --------
+    ```python
+    from signatomics.stats import correlate
+    result = correlate(table, "age")
+    ```
     """
     if method not in METHODS:
         raise ValueError(f"method must be one of: {', '.join(METHODS)}")

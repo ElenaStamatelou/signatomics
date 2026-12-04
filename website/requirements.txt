@@ -2,3 +2,4 @@
 # MkDocs 2.0 drops theme support, so stay on 1.x (see the build notice)
 mkdocs>=1.6,<2
 mkdocs-material==9.7.7
+mkdocstrings[python]>=1.0   # Functions pages from the docstrings
