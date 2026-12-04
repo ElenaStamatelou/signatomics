@@ -65,6 +65,12 @@ before 1.0, a minor version (0.x) may change how existing functions behave.
 - **Charts:** one style for every chart (palette, light grid, direct labels); the volcano plot, ROC
   curve, selection frequency, sample QC and bridging charts were redrawn.
 
+### Fixed
+- **Lasso with scikit-learn older than 1.8** (always the case on Python 3.10): `find_signature`
+  with the regression model for a two-group or multi-group outcome kept every protein, because the
+  L1 penalty was not applied. It now selects proteins with every scikit-learn version. Rerun
+  signatures made with 0.1.0 on such a setup.
+
 ### Website
 - New home page: machine learning first, with a SHAP chart of the synthetic example data.
 - "Your first analysis" (Start) goes from the NPX file to a volcano plot and a signature with SHAP;

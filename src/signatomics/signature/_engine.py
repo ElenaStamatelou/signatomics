@@ -19,6 +19,9 @@ from sklearn.linear_model import Lasso, LogisticRegression, Ridge
 from sklearn.metrics import balanced_accuracy_score, roc_auc_score
 from sklearn.model_selection import KFold, RepeatedKFold, RepeatedStratifiedKFold, StratifiedKFold, cross_val_score
 from sklearn.preprocessing import StandardScaler
+import sklearn
+
+_SKLEARN = tuple(int(p) for p in sklearn.__version__.split(".")[:2])
 
 MODELS = ("regression", "random_forest")
 TASKS = ("binary", "multiclass", "continuous")
@@ -67,10 +70,11 @@ def _quiet():
 
 def _l1_logreg(C: float, multiclass: bool):
     solver = "saga" if multiclass else "liblinear"
-    try:
+    # scikit-learn 1.8 replaced penalty="l1" by l1_ratio=1.0. Before 1.8, l1_ratio alone is
+    # silently ignored (the penalty stays L2 and every protein is kept), so pick by version.
+    if _SKLEARN >= (1, 8):
         return LogisticRegression(C=C, l1_ratio=1.0, solver=solver, max_iter=3000)
-    except TypeError:                       # an older scikit-learn
-        return LogisticRegression(C=C, penalty="l1", solver=solver, max_iter=3000)
+    return LogisticRegression(C=C, penalty="l1", solver=solver, max_iter=3000)
 
 
 def _one_se(scores: np.ndarray) -> int:
