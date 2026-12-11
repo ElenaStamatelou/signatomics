@@ -361,16 +361,26 @@ def plot_shap(shap: ShapResult, *, max_display: int = 12, only_signature: bool =
         hovertemplate="%{text}<extra></extra>", showlegend=False,
         marker=dict(size=6, color=np.concatenate(cs), colorscale=[[0, UP], [0.5, SHAP_MID], [1, DOWN]],
                     cmin=0, cmax=1, opacity=0.85, line=dict(width=0),
-                    colorbar=dict(title=dict(text="level", side="right", font=dict(size=12, color=INK)),
+                    colorbar=dict(title=dict(text="protein level", side="right", font=dict(size=12, color=INK)),
                                   tickvals=[0, 1], ticktext=["low", "high"], thickness=10, len=0.5,
                                   outlinewidth=0, tickfont=dict(size=12, color=INK_2), x=1.02))))
     fig.add_vline(x=0, line=dict(color=AXIS, width=1))
     height = 200 + 38 * len(feats)
-    fig.update_layout(height=height, width=760)
+    fig.update_layout(height=height, width=760, margin=dict(b=100))
     fig.update_yaxes(tickvals=list(range(len(feats))), ticktext=labels, range=[-0.6, len(feats) - 0.4],
                      showgrid=False)
     toward = shap.target if shap.target is not None else "a higher value"
     fig.update_xaxes(title=f"SHAP value ({shap.scale})")
+    # the two ends of the x-axis in words, on a row under the axis title (never on top of it)
+    if shap.reference is not None:
+        left = shap.reference
+    elif shap.task == "multiclass":
+        left = "other classes"
+    else:
+        left, toward = "a lower value", "a higher value"
+    for x, anchor, text in ((0, "left", f"← {left}"), (1, "right", f"{toward} →")):
+        fig.add_annotation(xref="paper", yref="paper", x=x, y=0, xanchor=anchor, yanchor="top", yshift=-58,
+                           text=text, showarrow=False, font=dict(size=12, color=INK_2))
     return _style(fig, "Which proteins drive the prediction",
                   [f"each dot = one person, explained by folds that left them out",
                    f"right = towards {toward}", "colour = protein level"])

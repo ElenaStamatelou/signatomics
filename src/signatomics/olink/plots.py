@@ -103,7 +103,7 @@ def plot_below_lod(npx: pd.DataFrame, *, group: str | None = None, samples=None,
     on : str, optional
         With ``samples``: the column that holds the same IDs as ``SampleID``.
     max_below_lod : float, optional
-        Draws a threshold line. Proteins above it are crimson: these are the ones
+        Draws a threshold line. Proteins above it are red: these are the ones
         ``apply_qc(max_below_lod=...)`` would remove.
     only_with_below : bool
         Show only proteins with at least one value below the LOD.
@@ -203,7 +203,7 @@ def _plot_below_lod_by_group(npx: pd.DataFrame, group: str, only_with_below: boo
 def plot_npx_strip(npx: pd.DataFrame, *, group: str | None = None, samples=None, on=None,
                    proteins=None, per_row: int = 48, order: str = "median", show_ids: bool = False,
                    max_proteins: int = 96, max_below_lod: float | None = 0.75) -> go.Figure:
-    """Every measurement as a dot, per protein, with groups side by side and the LOD as a short crimson line.
+    """Every measurement as a dot, per protein, with groups side by side and the LOD as a short red line.
 
     The dots of a protein lie on one vertical line, half transparent, so the chart stays narrow for
     many proteins. Values below the LOD are drawn hollow. Long protein lists are split into rows of
@@ -234,8 +234,8 @@ def plot_npx_strip(npx: pd.DataFrame, *, group: str | None = None, samples=None,
     max_proteins : int
         Above this many proteins, a selection is shown unless ``proteins`` is given.
     max_below_lod : float, optional
-        Proteins below the LOD in more than this share of the measurements get a light crimson band
-        and a crimson name. ``None`` turns this off. Every protein's share is in the hover text of
+        Proteins below the LOD in more than this share of the measurements get a light red band
+        and a red name. ``None`` turns this off. Every protein's share is in the hover text of
         its LOD line.
 
     Returns
@@ -344,7 +344,7 @@ def plot_npx_strip(npx: pd.DataFrame, *, group: str | None = None, samples=None,
                          range=[-0.6, len(chunk) - 0.4], row=r, col=1, showgrid=False)
         fig.update_yaxes(title=value, row=r, col=1)
 
-    subtitle = (["crimson line = detection limit (LOD)", "hollow dots = below the LOD"] if has_lod
+    subtitle = (["red line = detection limit (LOD)", "hollow dots = below the LOD"] if has_lod
                 else ["no LOD in the data"]) + ([note] if note else [])
     if flagged:
         subtitle.append(f"shaded = below the LOD in more than {max_below_lod:.0%} of the values")
@@ -417,7 +417,7 @@ def plot_group_by_plate(npx: pd.DataFrame, group: str, *, samples=None, on=None)
 def plot_sample_qc(npx: pd.DataFrame, *, sd: float = 3.0, show_ids: bool = False) -> go.Figure:
     """Each measurement as a dot: its median (x) against its spread (IQR, y) over all proteins.
 
-    The shaded area covers ``sd`` standard deviations around the mean; outliers get a crimson ring.
+    The shaded area covers ``sd`` standard deviations around the mean; outliers get a red ring.
     Colour and marker shape show the plate. There is one panel per Olink panel (up to 4). The numbers
     are [`qc_report(...).samples`][signatomics.olink.QCReport].
 

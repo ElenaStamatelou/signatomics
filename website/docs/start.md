@@ -48,13 +48,16 @@ so.plot_npx_strip(data)
 ```
 
 <figure class="sg-chart sg-wide" markdown>
-<div class="sg-plot" data-src="../assets/figures/example_npx_strip.json"><img src="../assets/figures/example_npx_strip.svg" alt="Every NPX value per protein as a dot, with the detection limit as a short crimson line" loading="lazy"></div>
-<figcaption markdown>Each dot is one sample. Crimson line: the detection limit (LOD); hollow dots lie below it. Shaded: more than 75% below.</figcaption>
+<div class="sg-plot" data-src="../assets/figures/example_npx_strip.json"><img src="../assets/figures/example_npx_strip.svg" alt="Every NPX value per protein as a dot, with the detection limit as a short red line" loading="lazy"></div>
+<figcaption markdown>Each dot is one sample. Red line: the detection limit (LOD); hollow dots lie below it. Shaded: more than 75% below.</figcaption>
 </figure>
 
 Below the LOD, the signal cannot be told apart from background noise.
 
 ## 4. Check the quality
+
+<div class="sg-side" markdown>
+<div class="sg-side-text" markdown>
 
 ```python
 so.qc_report(data)
@@ -71,10 +74,13 @@ clean = so.apply_qc(data)
 
 </div>
 
+</div>
+
 <figure class="sg-chart" markdown>
 <div class="sg-plot" data-src="../assets/figures/example_sample_qc.json"><img src="../assets/figures/example_sample_qc.svg" alt="Each sample's median against its spread over all proteins; one outlier, P07, far to the left" loading="lazy"></div>
 <figcaption markdown>Each dot is one sample. Shaded area: within 3 SD of the others. P07 reads low on every protein.</figcaption>
 </figure>
+</div>
 
 `apply_qc` removes the control samples and P20, whose measurement failed. The outlier P07 stays:
 remove an outlier only for a reason, such as a known lab problem ([Quality control](learn/quality-control.md)).
@@ -102,6 +108,9 @@ data = so.add_sample_info(clean, samples, on="sample_id")
 
 ## 6. Compare groups
 
+<div class="sg-side" markdown>
+<div class="sg-side-text" markdown>
+
 ```python
 from signatomics.stats import compare_groups, plot_volcano
 
@@ -119,15 +128,21 @@ plot_volcano(result)
 
 </div>
 
+</div>
+
 <figure class="sg-chart" markdown>
 <div class="sg-plot" data-src="../assets/figures/start_volcano.json"><img src="../assets/figures/start_volcano.svg" alt="Volcano plot of cases against controls on one plate: two proteins above the dotted FDR line on the right" loading="lazy"></div>
 <figcaption markdown>Each dot is one protein: its difference (right = higher in cases) against how certain it is. On or above the dotted line the FDR is below 0.05.</figcaption>
 </figure>
+</div>
 
 IL-17C and OSM are higher in cases. Most other proteins lean a little to the right: P07, a control,
 reads low on every protein. [Compare groups](learn/compare-groups.md) explains more.
 
 ## 7. Find a signature, explained with SHAP
+
+<div class="sg-side" markdown>
+<div class="sg-side-text" markdown>
 
 ```python
 from signatomics.signature import find_signature, explain_signature, plot_shap
@@ -145,10 +160,14 @@ plot_shap(explain_signature(result))
 
 </div>
 
+</div>
+
 <figure class="sg-chart" markdown>
+<p class="sg-chart-key">High IL-17C (red dots) pushes a person towards case.</p>
 <div class="sg-plot" data-src="../assets/figures/start_shap.json"><img src="../assets/figures/start_shap.svg" alt="SHAP beeswarm: IL-17C and OSM, one dot per person; high levels push towards case" loading="lazy"></div>
-<figcaption markdown>Each dot is one person. Right of the line: towards case. Colour: protein level, blue low, crimson high.</figcaption>
+<figcaption markdown>Each dot is one person. Colour: protein level, blue low, red high.</figcaption>
 </figure>
+</div>
 
 Two proteins tell cases from controls in people the model has not seen (AUC 0.96).
 [Find a signature](learn/find-signature.md) explains more.

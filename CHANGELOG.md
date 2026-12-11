@@ -3,6 +3,12 @@
 All notable changes to signatomics. Versions follow [semantic versioning](https://semver.org/):
 before 1.0, a minor version (0.x) may change how existing functions behave.
 
+## Unreleased
+
+### Changed
+- **`plot_proteins(kind="split")`**: each half now shows a box with the median and quartiles
+  instead of a mean line, and the fill is much lighter, so every dot stays visible.
+
 ## 0.2.0 (2026-12-04)
 
 ### New

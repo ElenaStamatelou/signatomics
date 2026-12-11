@@ -90,6 +90,12 @@ def for_website(fig):
     two_line = any("<br>" in (a.text or "") for a in fig.layout.annotations)
     fig.update_layout(title=None, legend=dict(yref="container", y=0.99, yanchor="top"),
                       margin=dict(t=84 if two_line else 56))
+    # more compact on the page (Elena, 4 Dec 2026): single-panel charts (up to 600 px) a quarter
+    # lower, never below 340 px; taller charts get their height from the number of proteins
+    # shown (one row each) and keep it
+    h = fig.layout.height
+    if h and h <= 600:
+        fig.update_layout(height=min(h, max(340, round(h * 0.75 / 10) * 10)))
     return fig
 
 

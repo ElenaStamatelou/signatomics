@@ -5,26 +5,21 @@ hide:
   - toc
 ---
 
-<p class="eyebrow">Preprocessing · step 2</p>
+<p class="eyebrow">Preprocessing</p>
 
 # Quality control
 
-<ol class="sg-route" aria-label="Preprocessing route"><li class="done"><span class="dot"></span><a href="../data-import/">Data import</a></li><li class="here" aria-current="step"><span class="dot"></span>Quality control</li><li class="opt"><span class="dot"></span><a href="../bridging/">Bridging</a></li><li><span class="dot"></span><a href="../sample-metadata/">Sample information</a></li><li><span class="dot"></span><a href="../analysis-table/">Analysis table</a></li><li><span class="dot"></span><a href="../explore/">Data exploration</a></li></ol>
+<p class="lede sg-sub"><code>qc_report</code> lists problems and changes nothing; <code>apply_qc</code> returns a cleaned copy.</p>
 
-<div class="sg-io" role="group" aria-label="qc_report and apply_qc: from the long table to a quality report and a cleaned table">
-<div class="io-card">
---8<-- "io/long-table.svg"
-<div><p class="io-k">In</p><p class="io-v">Long table</p><p class="io-s">from Data import</p></div></div>
-<div class="io-fn"><span class="io-codes"><code><a href="../../functions/quality/#qc_report">qc_report</a></code><code>apply_qc</code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
-<div class="io-card">
---8<-- "io/report-clean.svg"
-<div><p class="io-k">Out</p><p class="io-v">Report + cleaned table</p><p class="io-s">without control samples and FAIL samples</p></div></div>
+<div class="sg-lead" role="group" aria-label="qc_report and apply_qc: from the long table to a quality report and a cleaned table">
+<div class="lead-side"><p class="io-k">In</p><p class="io-v">Long table</p><p class="io-s">from Data import</p></div>
+<div class="lead-fn"><span class="io-codes"><code><a href="../../functions/quality/#qc_report">qc_report</a></code><code>apply_qc</code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
+<div class="lead-side"><p class="io-k">Out</p><p class="io-v">Report + cleaned table</p><p class="io-s">without control samples and FAIL samples</p></div>
+<div class="lead-ex">
+--8<-- "quality-control.html"
+</div>
 <p class="io-meta"><strong>You need:</strong> the table from <a href="../data-import/">Data import</a> · <strong>Time:</strong> 5 min</p>
 </div>
-
-[`qc_report`](../functions/quality.md#qc_report) lists problems and changes nothing; [`apply_qc`](../functions/quality.md#apply_qc) returns a cleaned copy.
-
---8<-- "quality-control.html"
 
 ## 1. Run it
 
@@ -35,7 +30,7 @@ so.plot_sample_qc(data)
 so.plot_npx_strip(data, group="group", samples=so.example_sample_file(), on="sample_id")
 ```
 
-## 2. What you get
+## 2. Read the result
 
 <div class="sg-example" markdown>
 <p class="tag">Output</p>
@@ -46,29 +41,27 @@ so.plot_npx_strip(data, group="group", samples=so.example_sample_file(), on="sam
 
 </div>
 
+
 <figure class="sg-chart" markdown>
+<p class="sg-chart-key">P07 reads low on every protein.</p>
 <div class="sg-plot" data-src="../../assets/figures/example_sample_qc.json"><img src="../../assets/figures/example_sample_qc.svg" alt="Each sample's median against its spread over all proteins; one outlier, P07, far to the left" loading="lazy"></div>
-<figcaption markdown>Each dot is one sample: its median NPX against its spread. Shaded area: within 3 SD of the others. P07, far to the left, reads low on every protein.</figcaption>
+<figcaption markdown>Each dot is one sample: its median NPX against its spread. Shaded area: within 3 SD of the others.</figcaption>
 </figure>
 
-<figure class="sg-chart sg-wide" markdown>
-<div class="sg-plot" data-src="../../assets/figures/example_npx_strip_groups.json"><img src="../../assets/figures/example_npx_strip_groups.svg" alt="Every NPX value per protein as a dot, cases and controls side by side, with the detection limit as a short crimson dash" loading="lazy"></div>
-<figcaption markdown>Cases and controls side by side. Crimson dash: the detection limit; hollow dots: below it; shaded: below it in more than 75% of the values.</figcaption>
-</figure>
+<dl class="sg-terms" aria-label="Terms">
+<dt>[ok] [!] [x]</dt><dd>fine, look at this, failed.</dd>
+<dt>the title</dt><dd>the study samples; Olink's 8 control samples are left out.</dd>
+<dt>QC status</dt><dd>Olink's flag per sample. WARN: an internal control lies outside its range. FAIL: failed Olink's quality control.</dd>
+<dt>below LOD (&gt;75%)</dt><dd>proteins below the detection limit in more than 75% of the samples; they mostly measure background noise.</dd>
+<dt>outliers (&gt;3 SD)</dt><dd>samples whose median or spread over all proteins lies more than 3 standard deviations from the others, whatever their QC status.</dd>
+</dl>
 
-## 3. How to read it
+??? "Groups at different heights in the strip"
 
-- **`[ok]` `[!]` `[x]`**: fine, look at this, failed.
-- **The title**: the study samples; Olink's 8 control samples are left out.
-- **QC status**: Olink's flag per sample. WARN: an internal control lies outside its range.
-  FAIL: failed Olink's quality control.
-- **below LOD (>75%)**: proteins below the detection limit in more than 75% of the samples. They
-  mostly measure background noise.
-- **outliers (>3 SD)**: samples whose median or spread over all proteins lies more than 3 standard
-  deviations from the others, whatever their QC status. Here P07.
-- **The strip**: groups at different heights may differ; [Compare groups](compare-groups.md) tests it.
+    In the strip chart (under Other charts), groups at different heights may differ; [Compare
+    groups](compare-groups.md) tests it.
 
-## 4. Clean
+## 3. Clean
 
 ```python
 clean = so.apply_qc(data)
@@ -124,6 +117,11 @@ Keeping FAIL samples or removing WARN samples: see [`qc_report` and `apply_qc`](
 ??? "Other charts"
 
     <figure class="sg-chart" markdown>
+    <div class="sg-plot" data-src="../../assets/figures/example_npx_strip_groups.json"><img src="../../assets/figures/example_npx_strip_groups.svg" alt="Every NPX value per protein as a dot, cases and controls side by side, with the detection limit as a short red dash" loading="lazy"></div>
+    <figcaption markdown>Cases and controls side by side. Red dash: the detection limit; hollow dots: below it; shaded: below it in more than 75% of the values.</figcaption>
+    </figure>
+
+    <figure class="sg-chart" markdown>
     <div class="sg-plot" data-src="../../assets/figures/example_below_lod_by_group.json"><img src="../../assets/figures/example_below_lod_by_group.svg" alt="Grouped horizontal bars: share below the detection limit per protein for each group" loading="lazy"></div>
     <figcaption markdown>[`plot_below_lod(data, group="group", samples=so.example_sample_file(), on="sample_id")`](../functions/quality.md#plot_below_lod). The proteins at the top are detectable in one group much more often than in the other.</figcaption>
     </figure>
@@ -132,5 +130,7 @@ Keeping FAIL samples or removing WARN samples: see [`qc_report` and `apply_qc`](
     <div class="sg-plot" data-src="../../assets/figures/example_group_by_plate.json"><img src="../../assets/figures/example_group_by_plate.svg" alt="Stacked bars: how many samples of each group were measured on plate 1, plate 2 or both" loading="lazy"></div>
     <figcaption markdown>[`plot_group_by_plate(data, "group", samples=so.example_sample_file(), on="sample_id")`](../functions/quality.md#plot_group_by_plate): both groups are measured on both plates.</figcaption>
     </figure>
+
+<ol class="sg-route" aria-label="Preprocessing route"><li class="done"><span class="dot"></span><a href="../data-import/">Data import</a></li><li class="here" aria-current="step"><span class="dot"></span>Quality control</li><li class="opt"><span class="dot"></span><a href="../bridging/">Bridging</a></li><li><span class="dot"></span><a href="../sample-metadata/">Sample information</a></li><li><span class="dot"></span><a href="../analysis-table/">Analysis table</a></li><li><span class="dot"></span><a href="../explore/">Data exploration</a></li></ol>
 
 <div class="sg-lessonnav"><a href="../data-import/">&larr; Data import</a><a href="../bridging/">Bridging: several plates &rarr;</a></div>

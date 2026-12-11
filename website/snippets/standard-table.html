@@ -1,7 +1,6 @@
 <figure class="sg-fig">
 <div class="sg-fig-scroll">
-<svg viewBox="0 0 930 200" role="img" aria-label="read_npx turns an NPX file, for example a wide grid of samples by proteins with a QC status column, a plate column and LOD and missing-frequency rows, into long format: one row per sample and protein, with columns SampleID, Assay, NPX, LOD, MissingFreq, QC_Warning and PlateID. The details of one measurement, spread over the wide file, end up together in one row.">
-  <text class="d-k" x="30" y="22">an NPX file (here: wide format)</text>
+<svg viewBox="0 34 930 166" role="img" aria-label="read_npx turns an NPX file, for example a wide grid of samples by proteins with a QC status column, a plate column and LOD and missing-frequency rows, into long format: one row per sample and protein, with columns SampleID, Assay, NPX, LOD, MissingFreq, QC_Warning and PlateID. The details of one measurement, spread over the wide file, end up together in one row.">
   <text class="d-t" x="30" y="52">sample</text>
   <text class="d-m" x="128" y="52">IL8</text>
   <text class="d-m" x="178" y="52">IL6</text>
@@ -16,9 +15,6 @@
   <text class="d-t" x="30" y="176">Missing freq.</text><text class="d-m d-acc" x="128" y="176">0.00</text><text class="d-m" x="178" y="176">0.33</text>
 
   <path class="d-line" d="M356 90 H414"/><path class="d-head" d="M414 85 L423 90 L414 95 Z"/>
-  <text class="d-m" x="389" y="78" text-anchor="middle">read_npx</text>
-
-  <text class="d-k" x="440" y="22">long format: one row per sample and protein</text>
   <text class="d-t" x="440" y="52">SampleID</text><text class="d-t" x="515" y="52">Assay</text><text class="d-t" x="570" y="52">NPX</text><text class="d-t" x="615" y="52">LOD</text><text class="d-t" x="660" y="52">MissingFreq</text><text class="d-t" x="760" y="52">QC_Warning</text><text class="d-t" x="850" y="52">PlateID</text>
   <path class="d-rule" d="M440 60 H905"/>
   <text class="d-m d-acc" x="440" y="80">S1</text><text class="d-m d-acc" x="515" y="80">IL8</text><text class="d-m d-acc" x="570" y="80">5.1</text><text class="d-m d-acc" x="615" y="80">0.9</text><text class="d-m d-acc" x="660" y="80">0.00</text><text class="d-m d-acc" x="760" y="80">PASS</text><text class="d-m d-acc" x="850" y="80">P1</text>
@@ -28,8 +24,5 @@
   <text class="d-t" x="440" y="176">… 6 rows: 3 samples × 2 proteins</text>
 </svg>
 </div>
-<figcaption>Whatever the NPX file looks like (long or wide format; .csv, .txt, .xlsx or .parquet), every
-function works on the same table in long format, with Olink's column names. In blue: one measurement.
-In the wide file its details sit in different places; in long format they share one row. All other
-Olink columns (OlinkID, UniProt, Panel, ...) are kept. Values are synthetic.</figcaption>
+<figcaption>Highlighted: one measurement. In the wide file its parts sit in different places; in the long table they share one row.</figcaption>
 </figure>

@@ -144,12 +144,16 @@ def plot_proteins(table: pd.DataFrame, group: str, proteins, *, kind: str = "spl
                                         meanline=dict(visible=False), **common), row=r, col=c)
             else:
                 side = "negative" if gi == 0 else "positive"
+                # light fill so the dots show through; box = median (thick line) and quartiles
+                split = {**common, "fillcolor": _rgba(colour, 0.08),
+                         "marker": dict(color=colour, size=5, opacity=0.75)}
                 fig.add_trace(go.Violin(x=[p] * m.sum(), side=side, points="all" if points else False,
                                         pointpos=-0.45 if gi == 0 else 0.45, jitter=0.12, width=0.9,
                                         spanmode="hard", scalegroup=p,
-                                        box=dict(visible=False),
-                                        meanline=dict(visible=True, color=colour, width=2),
-                                        **common), row=r, col=c)
+                                        box=dict(visible=True, width=0.3, fillcolor="rgba(0,0,0,0)",
+                                                 line=dict(color=colour, width=2.5)),
+                                        meanline=dict(visible=False),
+                                        **split), row=r, col=c)
         fig.update_yaxes(title="NPX" if c == 1 else None, row=r, col=c)
         fig.update_xaxes(showticklabels=(kind != "split"), row=r, col=c)
     if kind in ("violin", "split"):
@@ -157,7 +161,7 @@ def plot_proteins(table: pd.DataFrame, group: str, proteins, *, kind: str = "spl
     fig.update_annotations(font=dict(size=13), yshift=4)
     fig.update_layout(height=300 * rows + 150, width=max(420, 230 * cols + 100),
                       margin=dict(l=70, r=30, b=50))
-    how = {"split": "one half per group; line = mean", "violin": "violin = the spread of the values; box = median and quartiles",
+    how = {"split": "one half per group; box = median and quartiles", "violin": "violin = the spread of the values; box = median and quartiles",
            "box": "box = median and quartiles; whiskers to 1.5 x the box"}[kind]
     n = ", ".join(f"{lv} {int((df[group] == lv).sum())}" for lv in levels)
     return _style(fig, f"NPX per {group}", [how, n, "dots = samples" if points else ""],

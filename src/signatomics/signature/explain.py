@@ -34,6 +34,8 @@ class ShapResult:
         The average prediction, on the same scale.
     scale : str
         The scale of the values, e.g. ``"log-odds of case"``.
+    reference : str or None
+        The other class of a binary outcome (e.g. ``"control"``); negative values push towards it.
     """
 
     title: str = "SHAP values"
@@ -47,6 +49,7 @@ class ShapResult:
     task: str = ""
     outcome: str = ""
     target: object = None
+    reference: object = None
 
     def __str__(self) -> str:
         return format_report(self.title, self.lines)
@@ -279,7 +282,8 @@ def explain_signature(result: SignatureResult, *, model: str = "regression", tar
     else:
         scale = f"probability of {target}"
     res = ShapResult(values=values, data=data, importance=imp, base_value=float(np.mean(bases)) if bases else 0.0,
-                     scale=scale, model=model, task=task, outcome=result.outcome, target=target)
+                     scale=scale, model=model, task=task, outcome=result.outcome, target=target,
+                     reference=classes[0] if task == "binary" else None)
     label = model_label(model, task)
     what = f"{result.outcome} = {target}" if target is not None else result.outcome
     res.title = f"SHAP values: {what}, {label}"

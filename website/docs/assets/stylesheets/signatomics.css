@@ -165,11 +165,14 @@ body { background: var(--sg-paper); }
 /* ---------- home ---------- */
 .md-typeset .sg-title { font-size: clamp(2.4rem, 7vw, 3.2rem); margin-top: 0.3em; }
 .md-typeset .sg-for { color: var(--sg-muted); }
+.md-typeset .sg-problem { color: var(--sg-muted); font-size: 0.82rem; line-height: 1.5; margin: 0.4rem 0 0.2rem; max-width: 34rem; }
 .md-typeset .sg-button { display: inline-block; background: var(--sg-accent); color: #fff; font-weight: 600;
   padding: 0.55em 1.2em; border-radius: 999px; margin: 1.2em 1.2em 0 0; }
 .md-typeset .sg-button:hover { color: #fff; filter: brightness(1.1); }
 [data-md-color-scheme="slate"] .md-typeset .sg-button, [data-md-color-scheme="slate"] .md-typeset .sg-button:hover { color: #101214; }
-.md-typeset .sg-more { font-weight: 600; }
+.md-typeset .sg-more { font-weight: 400; color: var(--sg-muted); }
+.md-typeset .sg-more:hover { color: var(--sg-accent); }
+.md-typeset .sg-made { font-size: 0.72rem; color: var(--sg-muted); margin: 0 0 1rem; }
 
 /* ---------- the route map (website/snippets/route.html) ---------- */
 .sg-map { margin: 1.6em 0 0.6em; overflow-x: auto; }
@@ -236,6 +239,8 @@ body { background: var(--sg-paper); }
 /* In/out strip under a Learn page title (prototype, 2026-11-20) */
 .md-typeset .sg-io { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.6rem 0.8rem;
   border: 1px solid var(--sg-rule); border-radius: 12px; padding: 0.9rem 1rem 0.7rem; margin: 0.2em 0 1.2em; }
+/* the In/Out strip is a quiet key, not a focal point (UX review 4 Dec 2026): a lighter frame, same size */
+.md-typeset .sg-io { border-color: color-mix(in srgb, var(--sg-rule) 55%, transparent); }
 .md-typeset .sg-io .io-card { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
 .md-typeset .sg-io svg { width: 72px; height: 48px; flex: none; }
 .md-typeset .sg-io .io-k { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--sg-muted); margin: 0; }
@@ -285,8 +290,12 @@ body { background: var(--sg-paper); }
 }
 
 /* ---------- home page (2026-11-20): hero, cards, why-row ---------- */
-.md-typeset .sg-hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 1.5rem 2.2rem;
-  align-items: center; margin-bottom: 0.6rem; }
+.md-typeset .sg-hero { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 1.5rem 2.2rem;
+  align-items: start; margin-bottom: 2.6rem; padding: 1.8rem 2rem; background: var(--sg-wash); border-radius: 16px; }
+/* the headline leads (UX review 4 Dec 2026): text column wider, chart without a frame, one line that says
+   how to read the chart above it */
+.md-typeset .sg-hero .sg-plot { border: 0; }
+.md-typeset .sg-chart-key { margin: 0 0 0.5em; font-size: 0.78rem; font-weight: 600; color: var(--sg-ink); line-height: 1.4; }
 .md-typeset .sg-hero .sg-title { font-size: clamp(2rem, 4.6vw, 2.7rem); line-height: 1.08; margin: 0.2em 0 0.45em; }
 .md-typeset .sg-hero .lede { margin-top: 0; }
 .md-typeset .sg-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.4rem; margin: 1.2em 0 0; }
@@ -300,6 +309,7 @@ body { background: var(--sg-paper); }
 .md-typeset .sg-card-k { font-size: 0.62rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sg-accent); }
 .md-typeset .sg-card-t { font-family: var(--sg-display); font-size: 0.95rem; font-weight: 700; line-height: 1.25; }
 .md-typeset .sg-card-s { font-size: 0.72rem; color: var(--sg-muted); line-height: 1.45; }
+.md-typeset .sg-card-b { font-size: 0.74rem; font-weight: 600; color: var(--sg-ink); line-height: 1.4; }
 .md-typeset .sg-card-f { margin-top: auto; padding-top: 0.4rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .md-typeset .sg-card-f code { font-size: 0.64rem; color: var(--sg-accent); background: var(--sg-accent-soft); }
 .md-typeset .card-ml { --sg-accent: var(--sg-ml); --sg-accent-soft: var(--sg-ml-soft); border-color: var(--sg-ml) !important;
@@ -314,7 +324,7 @@ body { background: var(--sg-paper); }
 .md-typeset ul.sg-why .twemoji { flex: none; color: var(--sg-accent); }
 .md-typeset ul.sg-why .twemoji svg { width: 1.3rem; height: 1.3rem; max-height: none; }
 @container (max-width: 50rem) {
-  .md-typeset .sg-hero { grid-template-columns: minmax(0, 1fr); }
+  .md-typeset .sg-hero { grid-template-columns: minmax(0, 1fr); padding: 1.2rem 1.1rem; }
   .md-typeset .sg-cards { grid-template-columns: minmax(0, 1fr); }
   .md-typeset ul.sg-why { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -328,7 +338,112 @@ body { background: var(--sg-paper); }
 .sg-wide .sg-plot { overflow-x: auto; }
 .sg-wide .sg-plot > img, .sg-wide .sg-plot-live { min-width: 640px; }
 /* stats and machine-learning lessons: eyebrow and route dots in the section colour */
-.md-content:has(.sg-io.io-stat) .md-typeset .eyebrow,
-.md-content:has(.sg-io.io-stat) .md-typeset ol.sg-route { --sg-accent: var(--sg-stat); --sg-accent-soft: var(--sg-stat-soft); }
-.md-content:has(.sg-io.io-ml) .md-typeset .eyebrow,
-.md-content:has(.sg-io.io-ml) .md-typeset ol.sg-route { --sg-accent: var(--sg-ml); --sg-accent-soft: var(--sg-ml-soft); }
+.md-content:has(:is(.sg-io, .sg-lead).io-stat) .md-typeset .eyebrow,
+.md-content:has(:is(.sg-io, .sg-lead).io-stat) .md-typeset ol.sg-route,
+.md-content:has(:is(.sg-io, .sg-lead).io-stat) .md-typeset .sg-lessonnav,
+.md-typeset .sg-lead.io-stat { --sg-accent: var(--sg-stat); --sg-accent-soft: var(--sg-stat-soft); }
+.md-content:has(:is(.sg-io, .sg-lead).io-ml) .md-typeset .eyebrow,
+.md-content:has(:is(.sg-io, .sg-lead).io-ml) .md-typeset ol.sg-route,
+.md-content:has(:is(.sg-io, .sg-lead).io-ml) .md-typeset .sg-lessonnav,
+.md-typeset .sg-lead.io-ml { --sg-accent: var(--sg-ml); --sg-accent-soft: var(--sg-ml-soft); }
+
+/* Header site name links home (overrides/partials/header.html) */
+.md-header__topic .sg-home-link { color: inherit; text-decoration: none; }
+.md-header__topic .sg-home-link:hover { opacity: .7; }
+
+
+/* Code/output with its chart beside it (Start + Learn, 2026-12-04). Stacks on narrow screens. */
+.md-typeset .sg-side { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 1.4rem;
+  align-items: start; margin: 1.2em 0; }
+.md-typeset .sg-side-text > :first-child,
+.md-typeset .sg-side-text > .highlight:first-child pre { margin-top: 0; }
+.md-typeset .sg-side-text > :last-child { margin-bottom: 0; }
+/* The chart column is as tall as the code/output column (contain: size keeps the chart from
+   setting the row height); charts.js redraws the chart to fill it. min-height: for one-line code. */
+.md-typeset .sg-side { align-items: stretch; }
+.md-typeset .sg-side > figure.sg-chart { margin: 0; contain: size; min-height: 18rem;
+  display: flex; flex-direction: column; }
+.md-typeset .sg-side > figure.sg-chart > .sg-plot { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.md-typeset .sg-side .sg-plot > img { height: 100%; object-fit: contain; }
+.md-typeset .sg-side .sg-plot-live { flex: 1 1 0; min-height: 0; }
+@container (max-width: 44rem) {
+  .md-typeset .sg-side { grid-template-columns: minmax(0, 1fr); }
+  .md-typeset .sg-side > figure.sg-chart { margin-top: 1.2em; contain: none; min-height: 0; display: block; }
+  .md-typeset .sg-side > figure.sg-chart > .sg-plot { display: block; }
+  .md-typeset .sg-side .sg-plot > img { height: auto; }
+}
+
+/* UX review Learn 4 Dec 2026 ------------------------------------------------------------------ */
+/* Learn index on a phone: the route as one column of steps instead of a map that scrolls sideways.
+   Only one of the two is displayed, so screen readers meet the route once. */
+.md-typeset ol.sg-map-list { display: none; }
+@container (max-width: 44rem) {
+  .sg-map { display: none; }
+  .md-typeset ol.sg-map-list { display: block; list-style: none; margin: 1.2em 0 0.6em; padding: 0; }
+  .md-typeset ol.sg-map-list li { margin: 0 0 1em; padding-left: 0.8rem; border-left: 3px solid var(--c); }
+  .md-typeset ol.sg-map-list li.pre { --c: var(--sg-pre); } .md-typeset ol.sg-map-list li.stat { --c: var(--sg-stat); }
+  .md-typeset ol.sg-map-list li.ml { --c: var(--sg-ml); }
+  .md-typeset ol.sg-map-list span { display: block; font-size: 0.62rem; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--c); margin-bottom: 0.2rem; }
+  .md-typeset ol.sg-map-list a { display: block; padding: 0.3rem 0; color: var(--sg-ink); }
+  .md-typeset ol.sg-map-list em { font-size: 0.7rem; color: var(--sg-muted); }
+}
+/* the next lesson is the clearest target at the end of a page */
+.md-typeset .sg-lessonnav a:last-child:not(:first-child), .md-typeset .sg-lessonnav a:only-child {
+  margin-left: auto; padding: 0.6rem 1rem; border: 1px solid var(--sg-accent); border-radius: 10px;
+  font-size: 0.8rem; font-weight: 600; }
+.md-typeset .sg-lessonnav a:last-child:not(:first-child):hover { background: var(--sg-accent-soft); }
+.md-typeset .sg-lessonnav { align-items: center; }
+
+/* Lesson lead (pilot, 4 Dec 2026): title → one-sentence subtitle → ONE picture that merges the In/Out strip
+   (In → function → Out, You need · Time) with a small worked example, so the page below is predictable. */
+.md-typeset .sg-sub { margin: -0.2em 0 1.1em; color: var(--sg-muted); }
+.md-typeset .sg-lead { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.8rem 1.4rem;
+  align-items: start; border: 1px solid color-mix(in srgb, var(--sg-rule) 55%, transparent); border-radius: 12px;
+  padding: 1.1rem 1.2rem 0.8rem; margin: 0 0 1.6em; }
+.md-typeset .sg-lead .io-k { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--sg-muted); margin: 0; }
+.md-typeset .sg-lead .io-v { font-weight: 600; margin: 0; line-height: 1.3; }
+.md-typeset .sg-lead .io-s { font-size: 0.7rem; color: var(--sg-muted); margin: 0 0 0.6rem; line-height: 1.35; }
+.md-typeset .sg-lead .lead-fn { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
+  color: var(--sg-accent); padding-top: 1.6rem; }
+.md-typeset .sg-lead .lead-fn code { font-size: 0.72rem; color: var(--sg-accent); background: var(--sg-accent-soft); }
+.md-typeset .sg-lead .io-arrow { font-size: 1.3rem; line-height: 1; }
+.md-typeset table.lead-tab { border-collapse: collapse; font-size: 0.7rem; font-variant-numeric: tabular-nums; margin: 0; }
+.md-typeset table.lead-tab th { font-weight: 400; color: var(--sg-muted); text-align: left; padding: 0.15rem 1.1rem 0.25rem 0;
+  border-bottom: 1px solid var(--sg-ink); }
+.md-typeset table.lead-tab td { padding: 0.2rem 1.1rem 0.2rem 0; border: 0; }
+.md-typeset table.lead-tab td.a { color: var(--sg-accent); font-weight: 600; }
+.md-typeset .sg-lead .lead-note { grid-column: 1 / -1; margin: 0.2rem 0 0; font-size: 0.7rem; color: var(--sg-muted); }
+.md-typeset .sg-lead .io-meta { grid-column: 1 / -1; margin: 0; padding-top: 0.55rem; border-top: 1px solid var(--sg-rule);
+  font-size: 0.7rem; color: var(--sg-muted); }
+.md-typeset .sg-lead .io-meta strong { color: var(--sg-ink); font-weight: 600; }
+@container (max-width: 44rem) {
+  .md-typeset .sg-lead { grid-template-columns: minmax(0, 1fr); }
+  .md-typeset .sg-lead .lead-fn { flex-direction: row; padding-top: 0; justify-content: flex-start; }
+  .md-typeset .sg-lead .lead-fn .io-arrow { transform: rotate(90deg); }
+}
+/* the route moves to the end of a lesson, above previous / next */
+.md-typeset ol.sg-route + .sg-lessonnav { margin-top: 0.8em; }
+
+/* the worked example inside the lesson card spans the card; its caption is the card's note */
+.md-typeset .sg-lead .lead-ex { grid-column: 1 / -1; min-width: 0; }
+.md-typeset .sg-lead .lead-ex figure.sg-fig { margin: 0.2rem 0 0; }
+.md-typeset .sg-lead .lead-fn .io-codes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; }
+.md-typeset .sg-lead .lead-fn .io-many { font-size: 0.72rem; font-weight: 600; }
+/* the route at the end of a lesson: one quiet line, the current step in bold (Elena: "more minimal") */
+.md-typeset ol.sg-route { margin: 2.2em 0 0; padding-top: 0.8em; border-top: 1px dashed var(--sg-rule); font-size: 0.68rem; gap: 0.2em 0; }
+.md-typeset ol.sg-route .dot { display: none; }
+.md-typeset ol.sg-route li + li::before { content: "·"; width: auto; height: auto; background: none; margin: 0 0.5em; color: var(--sg-edge); }
+.md-typeset ol.sg-route li.opt::before { background: none; }
+.md-typeset ol.sg-route li.opt::after { content: none; }
+.md-typeset ol.sg-route li.here { color: var(--sg-accent); }
+.md-typeset ol.sg-route + .sg-lessonnav { border-top: 0; padding-top: 0; }
+
+/* "Terms" key under a result: definitions only, small and grey (Learn pages, rule 2) */
+.md-typeset dl.sg-terms { margin: 0.4em 0 1.2em; font-size: 0.72rem; color: var(--sg-muted); line-height: 1.5;
+  display: grid; grid-template-columns: max-content 1fr; column-gap: 0.9em; row-gap: 0.15em; }
+.md-typeset dl.sg-terms::before { content: "Terms"; grid-column: 1 / -1; font-size: 0.62rem; letter-spacing: 0.08em;
+  text-transform: uppercase; margin-bottom: 0.2em; }
+.md-typeset dl.sg-terms dt { margin: 0; font-weight: 600; color: var(--sg-ink); }
+.md-typeset dl.sg-terms dd { margin: 0; }
+@media (max-width: 600px) { .md-typeset dl.sg-terms { grid-template-columns: 1fr; } .md-typeset dl.sg-terms dd { margin-bottom: 0.3em; } }

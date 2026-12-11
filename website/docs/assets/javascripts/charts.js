@@ -56,9 +56,18 @@
 
   var CONFIG = { responsive: true, displaylogo: false, modeBarButtonsToRemove: ["lasso2d", "select2d"] };
 
+  /* beside code (.sg-side, two columns): the chart takes the height of the code/output column */
+  function sideHeight(target) {
+    var side = target.closest(".sg-side");
+    if (!side || getComputedStyle(side).gridTemplateColumns.split(" ").length < 2) return 0;
+    return target.clientHeight;
+  }
+
   function render(target, text) {
     var spec = themed(text), layout = spec.layout || {};
     delete layout.width; layout.autosize = true;
+    var h = sideHeight(target);
+    if (h > 0) layout.height = h;
     return window.Plotly.react(target, spec.data, layout, CONFIG)
       .then(function () { return window.Plotly.relayout(target, colours(target.layout)); });
   }
@@ -78,8 +87,26 @@
       var label = (img && img.alt) || (cap ? cap.textContent.trim() : "");
       if (label) { target.setAttribute("role", "img"); target.setAttribute("aria-label", label); }
       box.replaceChildren(target);
-      return render(target, res[1]).then(function () { box.dataset.state = "live"; });
+      return render(target, res[1]).then(function () {
+        box.dataset.state = "live";
+        followSide(target);
+      });
     }).catch(function () { box.dataset.state = "picture"; });   /* the picture stays */
+  }
+
+  /* redraw a side chart when its row changes size (window width, fonts, stacked/side by side) */
+  function followSide(target) {
+    var side = target.closest(".sg-side");
+    if (!side || !("ResizeObserver" in window)) return;
+    var last = "", queued = false;
+    new ResizeObserver(function () {
+      if (queued) return; queued = true;
+      requestAnimationFrame(function () {
+        queued = false;
+        var key = side.clientWidth + "x" + sideHeight(target);
+        if (key !== last) { last = key; render(target, target._sgSpec); }
+      });
+    }).observe(side);
   }
 
   function recolour() {

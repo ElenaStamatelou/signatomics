@@ -18,7 +18,7 @@ def _effect(t):
 
 
 def _volcano_panel(fig, t, effect, alpha, labels, row=None, col=None):
-    """One volcano: grey for the rest, navy = higher, crimson = lower, the strongest named.
+    """One volcano: grey for the rest, navy = higher, red = lower, the strongest named.
 
     Returns the number of proteins that pass the FDR."""
     at = dict(row=row, col=col) if row else {}
@@ -65,7 +65,7 @@ def plot_volcano(result: StatsResult, *, alpha: float = 0.05, labels: int = 10) 
     """Every protein of a result at once: the effect (x) against how certain it is (y, -log10 p).
 
     For two groups x is the difference (log2 fold change), for a trend the slope, for a correlation
-    r. Proteins with an FDR below ``alpha`` are coloured (navy higher, crimson lower), and the
+    r. Proteins with an FDR below ``alpha`` are coloured (navy higher, red lower), and the
     strongest ``labels`` of them are named. The dotted line lies at the weakest protein with an FDR
     below ``alpha``: every protein on or above it passed.
 
@@ -117,7 +117,7 @@ def plot_volcano(result: StatsResult, *, alpha: float = 0.05, labels: int = 10) 
     fig.update_layout(height=480, width=720, margin=dict(l=70, r=30, b=60))
     return _style(fig, f"Volcano plot of the {result.title[0].lower() + result.title[1:]}",
                   [f"{len(t)} proteins", f"{n_hit} with FDR below {alpha:g}",
-                   "navy = higher, crimson = lower" if n_hit else "", "hover a dot for its numbers"])
+                   "navy = higher, red = lower" if n_hit else "", "hover a dot for its numbers"])
 
 
 def plot_volcano_pair(unadjusted: StatsResult, adjusted: StatsResult, *, alpha: float = 0.05,
@@ -191,4 +191,4 @@ def plot_volcano_pair(unadjusted: StatsResult, adjusted: StatsResult, *, alpha: 
                             if a.text in ("Unadjusted", "Adjusted") else None)
     return _style(fig, "Volcano plots before and after adjustment",
                   [f"FDR below {alpha:g}: {n_hit[0]} unadjusted, {n_hit[1]} adjusted",
-                   "navy = higher, crimson = lower", "hover a dot for its numbers"])
+                   "navy = higher, red = lower", "hover a dot for its numbers"])

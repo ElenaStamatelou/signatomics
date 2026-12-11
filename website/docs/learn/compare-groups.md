@@ -5,26 +5,21 @@ hide:
   - toc
 ---
 
-<p class="eyebrow">Statistical analysis · step 1</p>
+<p class="eyebrow">Statistical analysis</p>
 
 # Compare groups
 
-<ol class="sg-route" aria-label="Statistical analysis route"><li class="here" aria-current="step"><span class="dot"></span>Compare groups</li><li><span class="dot"></span><a href="../correlate/">Correlate</a></li></ol>
+<p class="lede sg-sub">Tests every protein between groups and shows which ones differ.</p>
 
-<div class="sg-io io-stat" role="group" aria-label="compare_groups: from the analysis table and a group column to a results table and a volcano plot">
-<div class="io-card">
---8<-- "io/wide-group.svg"
-<div><p class="io-k">In</p><p class="io-v">Analysis table + a group column</p><p class="io-s">such as case / control</p></div></div>
-<div class="io-fn"><span class="io-codes"><code><a href="../../functions/stats/#compare_groups">compare_groups</a></code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
-<div class="io-card">
---8<-- "io/results-volcano.svg"
-<div><p class="io-k">Out</p><p class="io-v">Results table + volcano plot</p><p class="io-s">one row per protein: difference, p, FDR</p></div></div>
+<div class="sg-lead io-stat" role="group" aria-label="compare_groups: from the analysis table and a group column to a results table and a volcano plot">
+<div class="lead-side"><p class="io-k">In</p><p class="io-v">Analysis table + a group column</p><p class="io-s">such as case / control</p></div>
+<div class="lead-fn"><span class="io-codes"><code><a href="../../functions/stats/#compare_groups">compare_groups</a></code></span><span class="io-arrow" aria-hidden="true">&rarr;</span></div>
+<div class="lead-side"><p class="io-k">Out</p><p class="io-v">Results table + volcano plot</p><p class="io-s">one row per protein: difference, p, FDR</p></div>
+<div class="lead-ex">
+--8<-- "compare-groups.html"
+</div>
 <p class="io-meta"><strong>You need:</strong> the <a href="../analysis-table/">analysis table</a> · <strong>Time:</strong> 5 min</p>
 </div>
-
-Tests every protein between groups and shows which ones differ.
-
---8<-- "compare-groups.html"
 
 ## 1. Run it
 
@@ -37,7 +32,7 @@ plot_volcano(result)
 
 `reference` is the group the others are compared with.
 
-## 2. What you get
+## 2. Read the result
 
 <div class="sg-example" markdown>
 <p class="tag">Output</p>
@@ -48,26 +43,29 @@ plot_volcano(result)
 
 </div>
 
+
 <figure class="sg-chart" markdown>
+<p class="sg-chart-key">Three proteins differ: IL-17C, OSM and IL6, all higher in cases.</p>
 <div class="sg-plot" data-src="../../assets/figures/example_volcano.json"><img src="../../assets/figures/example_volcano.svg" alt="Volcano plot: the difference of every protein against how certain it is; three proteins above the dotted FDR line on the right" loading="lazy"></div>
 <figcaption markdown>Each dot is one protein: its difference (right = higher in cases) against how certain it is (higher = more certain). On or above the dotted line the FDR is below 0.05; hover a dot for its numbers.</figcaption>
 </figure>
 
-## 3. How to read it
+<dl class="sg-terms" aria-label="Terms">
+<dt>difference</dt><dd>mean NPX of cases minus mean NPX of controls; NPX is on a log2 scale, so +1 means twice as much.</dd>
+<dt>FDR</dt><dd>the p-value corrected for testing 92 proteins at once; below 0.05 counts as a finding.</dd>
+<dt>result.table</dt><dd>every protein, with its difference, 95% interval, p-value and FDR.</dd>
+</dl>
 
-- **difference**: mean NPX of cases minus mean NPX of controls. NPX is on a log2 scale, so +1
-  means twice as much.
-- **FDR**: the p-value corrected for testing 92 proteins at once. Below 0.05 counts as a finding.
-- **The result**: IL-17C, OSM and IL6 are higher in cases.
-- **Why most other dots lean right**: two controls, P07 and P33, read low on every protein. They
-  are the outliers found in [Quality control](quality-control.md) and [Bridging](bridging.md), and
-  the lessons keep them. They pull the control mean down, so 63% of the proteins look higher in
-  cases. Without them it is 54%,
-  and the same three proteins stand out:
-  [`so.apply_qc(data, drop_samples=["P07", "P33"])`](../functions/quality.md#apply_qc).
-- `result.table` holds every protein, with its difference, 95% interval, p-value and FDR.
+??? "Why most other dots lean right"
 
-## 4. Look at the proteins
+    Two controls, P07 and P33, read low on every protein. They are the outliers found in
+    [Quality control](quality-control.md) and [Bridging](bridging.md), and the lessons keep them.
+    They pull the control mean down, so 63% of the proteins look higher in cases. Without them it
+    is 54%, and the same three proteins stand out:
+    [`so.apply_qc(data, drop_samples=["P07", "P33"])`](../functions/quality.md#apply_qc).
+
+## 3. Look at the proteins
+
 
 ```python
 from signatomics.eda import plot_proteins
@@ -75,14 +73,16 @@ from signatomics.eda import plot_proteins
 plot_proteins(table, "group", result, reference="control")
 ```
 
+
 <figure class="sg-chart" markdown>
+<p class="sg-chart-key">The groups overlap, but in all three proteins the cases sit higher.</p>
 <div class="sg-plot" data-src="../../assets/figures/example_proteins_split.json"><img src="../../assets/figures/example_proteins_split.svg" alt="Split violins for IL-17C, OSM and IL6: the left half controls, the right half cases, higher in cases" loading="lazy"></div>
-<figcaption markdown>The proteins with an FDR below 0.05: controls left, cases right; line = mean.</figcaption>
+<figcaption markdown>The proteins with an FDR below 0.05: controls left, cases right; box = median and quartiles; dots = samples.</figcaption>
 </figure>
 
 Box plots: [`plot_proteins`](../functions/explore.md#plot_proteins).
 
-## 5. Adjust for age and sex
+## 4. Adjust for age and sex
 
 ```python
 from signatomics.stats import plot_volcano_pair
@@ -92,8 +92,9 @@ plot_volcano_pair(result, adjusted)
 ```
 
 <figure class="sg-chart" markdown>
+<p class="sg-chart-key">Adjusted for age and sex, the same three proteins stand out.</p>
 <div class="sg-plot" data-src="../../assets/figures/example_volcano_pair.json"><img src="../../assets/figures/example_volcano_pair.svg" alt="Two volcano plots side by side: unadjusted and adjusted for age and sex" loading="lazy"></div>
-<figcaption markdown>Unadjusted (left) and adjusted for age and sex (right). On or above the dotted line: FDR below 0.05. The same three proteins stand out.</figcaption>
+<figcaption markdown>Unadjusted (left) and adjusted for age and sex (right). On or above the dotted line: FDR below 0.05.</figcaption>
 </figure>
 
 Every protein gets the same model, `NPX ~ group + age + sex`. Choose the covariates first. On real data adjusting can change the conclusion: see the
@@ -120,5 +121,7 @@ Three or more groups, a rank-based test or a trend: see [`compare_groups`](../fu
     <div class="sg-plot" data-src="../../assets/figures/example_proteins_box.json"><img src="../../assets/figures/example_proteins_box.svg" alt="Box plots of IL-17C, OSM and IL6 per group" loading="lazy"></div>
     <figcaption markdown>`plot_proteins(table, "group", result, kind="box", reference="control")`</figcaption>
     </figure>
+
+<ol class="sg-route" aria-label="Statistical analysis route"><li class="here" aria-current="step"><span class="dot"></span>Compare groups</li><li><span class="dot"></span><a href="../correlate/">Correlate</a></li></ol>
 
 <div class="sg-lessonnav"><a href="../explore/">&larr; Data exploration</a><a href="../correlate/">Correlate: proteins and a number &rarr;</a></div>
